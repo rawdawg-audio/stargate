@@ -1,5 +1,6 @@
-//! SG-08 (GPU): the Gyroid Ocean kernel against the CPU march, ray by ray,
-//! and the rasterized quasicrystal against the CPU tiling, pixel by pixel,
+//! SG-08 (GPU): the Gyroid Ocean kernel against the CPU march and the
+//! Curvature Well kernel against the CPU ray integration, ray by ray, and
+//! the rasterized quasicrystal against the CPU tiling, pixel by pixel, all
 //! from the same frame's uniforms. Needs a GPU adapter.
 
 #[path = "../../../test-support/probes.rs"]
@@ -10,6 +11,7 @@ use sg_core::scenes::SceneId;
 use sg_core::state::Quality;
 use sg_geometry::engines::quasicrystal::Quasicrystal;
 use sg_geometry::engines::{Engine, QualityLimits};
+use sg_geometry::lensing::{angle, Lens};
 use sg_geometry::math::{add3, norm3, scale3, V3};
 use sg_geometry::periodic::{march, Field};
 use sg_render::Renderer;
@@ -226,5 +228,58 @@ fn edge_glow_lights_only_tile_edges() {
         assert!(near_diag > 50, "variant {variant}: no diagonal pixels examined");
         assert!(away_same * 1000 >= away * 998, "variant {variant}: glow away from the tile edges");
         assert!(on_edge > 20 && on_edge_lit * 10 >= on_edge * 9, "variant {variant}: edges not lit");
+    }
+}
+
+#[test]
+fn curvature_well_kernel_bends_rays_as_the_cpu_does() {
+    let Some(g) = common::gpu() else { return };
+    let mut r = Renderer::new(g).unwrap();
+    r.set_probe(true);
+    let limits = QualityLimits { render_scale: 1.0, ..QualityLimits::for_tier(Quality::High) };
+    let (w, h) = (64u32, 36u32);
+    for variant in 0..3 {
+        let vs = common::state(SceneId::CurvatureWell, variant, None, 0.5, &[]);
+        r.render(&vs, &limits, w, h).unwrap();
+        let (_, _, px) = r.read_hdr().unwrap();
+        let u = *r.last_uniforms();
+        let e = |i: usize| u.extra[i].map(|x| x as f64);
+        let lens = Lens {
+            masses: [([e(1)[0], e(1)[1], e(1)[2]], e(0)[0]), ([e(2)[0], e(2)[1], e(2)[2]], e(0)[1])],
+            core: e(0)[2],
+            horizon: e(0)[3],
+            throat: e(1)[3],
+        };
+        let steps = e(3)[0] as usize;
+        let (eye, right, up, fwd) = (v3(u.cam_pos), v3(u.cam[0]), v3(u.cam[1]), v3(u.cam[2]));
+        let focal = 1.6 * (u.ctrl2[0] as f64).max(0.05);
+        let (mut agree, mut total, mut errors, mut bent) = (0, 0, Vec::new(), 0);
+        for py in 0..h {
+            for pxl in 0..w {
+                let sp = screen(pxl, py, w, h);
+                let rd = norm3(add3(add3(scale3(right, sp[0]), scale3(up, sp[1])), scale3(fwd, focal)));
+                let t = lens.trace(eye, rd, steps);
+                let o = ((py * w + pxl) * 4) as usize;
+                let gpu_dir = [px[o] as f64, px[o + 1] as f64, px[o + 2] as f64];
+                let flag = px[o + 3].round() as i32;
+                let cpu_flag = t.side as i32 + if t.absorbed { 2 } else { 0 };
+                total += 1;
+                bent += (angle(t.dir, rd) > 0.01) as usize;
+                if flag == cpu_flag {
+                    agree += 1;
+                    if !t.absorbed {
+                        errors.push(angle(gpu_dir, t.dir));
+                    }
+                }
+            }
+        }
+        errors.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let p95 = errors.get(errors.len() * 95 / 100).copied().unwrap_or(0.0);
+        println!(
+            "variant {variant}: {bent} of {total} rays bent by > 0.01 rad (CPU); GPU outcome agreement {:.1}%, direction error p95 {p95:.2e} rad",
+            100.0 * agree as f64 / total as f64
+        );
+        assert!(bent * 10 > total, "variant {variant}: hardly any lensing in view — a weak test");
+        assert!(agree * 100 >= total * 99 && p95 < 2e-3, "variant {variant}: GPU and CPU disagree");
     }
 }

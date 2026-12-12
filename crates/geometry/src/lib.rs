@@ -12,6 +12,7 @@ pub mod driver;
 pub mod engines;
 pub mod fractal;
 pub mod hyperbolic;
+pub mod lensing;
 pub mod math;
 pub mod palette;
 pub mod periodic;
@@ -43,7 +44,7 @@ pub fn kernel(scene: SceneId) -> Option<&'static str> {
         SceneId::ChaoticAttractor => include_str!("../shaders/attractor.wgsl"),
         SceneId::GyroidOcean => include_str!("../shaders/gyroid.wgsl"),
         SceneId::Quasicrystal => include_str!("../shaders/quasicrystal.wgsl"),
-        _ => return None,
+        SceneId::CurvatureWell => include_str!("../shaders/curvature_well.wgsl"),
     })
 }
 

@@ -149,6 +149,8 @@ impl SceneId {
             (SceneId::ImpossibleCathedral, SceneControl::Deformation | SceneControl::Detail) => base && variant == 0,
             // The helicoid is a zero set with no level family to offset.
             (SceneId::GyroidOcean, SceneControl::Symmetry) => base && variant != 3,
+            // Only the binary lens has a separation.
+            (SceneId::CurvatureWell, SceneControl::Symmetry) => base && variant == 1,
             _ => base,
         }
     }
@@ -377,14 +379,14 @@ pub static SCENES: [SceneInfo; SCENE_COUNT] = [
         name: "Curvature Well",
         class: "spacetime-inspired optics",
         fidelity: Fidelity::Artistic,
-        truth: "Artistic lensing with a declared deflection law α(b) = θE²/b (softened, cut off at the core); not Schwarzschild/Kerr relativity and not a real wormhole.",
+        truth: "Artistic lensing: rays integrated through a softened point-mass field, deflection α(b) = 4kb/(b² + r_c²) ≈ θE²/b away from the core, shadow inside a cutoff radius; the throat glues two flat spaces at a sphere. Not Schwarzschild/Kerr relativity and not a real wormhole.",
         variants: &["Single lens", "Binary lens", "Throat (two-sided)"],
         controls: [
             Some("Einstein radius of the lens"),
             Some("Ray integration steps"),
             NA,
-            Some("Separation / balance of the lenses"),
-            Some("Deflection strength"),
+            Some("Separation of the two lenses (binary)"),
+            Some("Core sharpness (less softening of the deflection)"),
             NA,
             Some("Background star density"),
         ],

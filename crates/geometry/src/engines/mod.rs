@@ -17,6 +17,7 @@ pub mod attractor;
 pub mod bulb;
 pub mod cathedral;
 pub mod cathedral_portals;
+pub mod curvature_well;
 pub mod gyroid;
 pub mod hyperbolic;
 pub mod hyperspace;
@@ -163,7 +164,7 @@ pub fn create(scene: SceneId, variant: usize, seed: u32) -> Option<Box<dyn Engin
         SceneId::ChaoticAttractor => Box::new(attractor::Attractor::new(variant, seed)),
         SceneId::GyroidOcean => Box::new(gyroid::GyroidOcean::new(variant, seed)),
         SceneId::Quasicrystal => Box::new(quasicrystal::Quasicrystal::new(variant, seed)),
-        _ => return None,
+        SceneId::CurvatureWell => Box::new(curvature_well::CurvatureWell::new(variant, seed)),
     })
 }
 
