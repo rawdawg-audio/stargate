@@ -25,6 +25,8 @@ use std::time::Duration;
 pub const LAG_BUDGET_S: f64 = 0.25;
 /// Poll period of the worker.
 pub const POLL: Duration = Duration::from_millis(5);
+/// Empty polls after which input counts as stopped.
+const STOPPED_POLLS: u32 = 4;
 
 /// Latest feature snapshot, written by the worker, read by the editor.
 #[derive(Debug, Default)]
@@ -97,6 +99,7 @@ fn run(inst: &InstanceShared, stop: &AtomicBool) {
     let mut last_published: Option<u64> = None;
     let mut latest: Option<FeatureFrame> = None;
     let mut unpublished = false;
+    let mut empty_polls = 0u32;
     let mut gaps_seen = 0;
     while !stop.load(Ordering::Acquire) {
         let rate = ring.sample_rate();
@@ -129,15 +132,18 @@ fn run(inst: &InstanceShared, stop: &AtomicBool) {
                 break;
             }
         }
+        empty_polls = if newest_end == 0 { empty_polls.saturating_add(1) } else { 0 };
         if analyzer.gaps() != gaps_seen {
             telemetry.analysis_gaps.fetch_add((analyzer.gaps().wrapping_sub(gaps_seen)) as u64, Ordering::Relaxed);
             gaps_seen = analyzer.gaps();
         }
         if let (Some(f), true) = (latest, unpublished) {
             // At most 60 snapshots per second of audio; the newest frame is
-            // also published once input stops arriving.
-            let due = newest_end == 0
-                || last_published.is_none_or(|p| f.sample_index.saturating_sub(p) as f64 >= sr as f64 / 60.0 || f.sample_index < p);
+            // also published once input has stopped arriving (no new audio
+            // for STOPPED_POLLS polls, ~20 ms), not on every empty poll.
+            let stopped = newest_end == 0 && empty_polls >= STOPPED_POLLS;
+            let due =
+                stopped || last_published.is_none_or(|p| f.sample_index.saturating_sub(p) as f64 >= sr as f64 / 60.0 || f.sample_index < p);
             if due {
                 unpublished = false;
                 mailbox.publish(&f);

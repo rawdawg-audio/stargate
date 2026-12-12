@@ -51,6 +51,8 @@ pub const PITCH_MAX_HZ: f64 = 2000.0;
 pub const ONSET_WARMUP_HOPS: u32 = 8;
 /// Minimum time between onsets.
 pub const ONSET_REFRACTORY_S: f64 = 0.1;
+/// An onset needs the level to rise this far over its 0.3 s average.
+pub const ONSET_RISE_DB: f64 = 1.5;
 
 /// Window and hop for a sample rate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -267,6 +269,8 @@ pub struct Analyzer {
     diff: Vec<f64>,
     // Onset state.
     flux_baseline: f64,
+    flux_var: f64,
+    level_slow: f64,
     prev_flux: f64,
     onset_env: f64,
     onsets: u32,
@@ -331,6 +335,8 @@ impl Analyzer {
             pcorr: vec![0.0; 2 * n],
             diff: vec![0.0; n / 2 + 1],
             flux_baseline: 0.0,
+            flux_var: 0.0,
+            level_slow: DB_FLOOR as f64,
             prev_flux: 0.0,
             onset_env: 0.0,
             onsets: 0,
@@ -525,16 +531,29 @@ impl Analyzer {
         self.prev_valid = true;
         self.onset_env *= (-hop_s / 0.25).exp();
         if first_after_gap {
+            // Fresh data after a discontinuity: both baselines restart from
+            // it, so it can never look like an attack.
             self.flux_baseline = flux;
+            self.flux_var = 0.0;
+            self.level_slow = rms_db as f64;
         } else {
+            // An onset needs (a) spectral novelty well above the running
+            // statistics of the flux and (b) an energy rise over the slow
+            // level: stationary noise has (a) by chance but never (b).
             let refractory_ok = self.last_onset.is_none_or(|t| end_index.saturating_sub(t) as f64 >= ONSET_REFRACTORY_S * sr);
-            if self.warmup == 0 && refractory_ok && flux > self.flux_baseline + 0.12 && flux > 0.18 && flux > self.prev_flux {
+            let novelty = flux > self.flux_baseline + (3.0 * self.flux_var.sqrt()).max(0.08) && flux > 0.15 && flux > self.prev_flux;
+            let rise = rms_db as f64 - self.level_slow > ONSET_RISE_DB;
+            if self.warmup == 0 && refractory_ok && novelty && rise {
                 self.onset_env = 1.0;
                 self.onsets = self.onsets.wrapping_add(1);
                 self.last_onset = Some(end_index);
             }
             let a = 1.0 - (-hop_s / 0.5).exp();
-            self.flux_baseline += a * (flux - self.flux_baseline);
+            let d = flux - self.flux_baseline;
+            self.flux_baseline += a * d;
+            self.flux_var = (1.0 - a) * (self.flux_var + a * d * d);
+            let b = 1.0 - (-hop_s / 0.3).exp();
+            self.level_slow += b * (rms_db as f64 - self.level_slow);
         }
         self.warmup = self.warmup.saturating_sub(1);
         self.prev_flux = flux;
