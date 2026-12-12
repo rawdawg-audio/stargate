@@ -131,8 +131,14 @@ jobs:
       - name: Third-party notices are current
         run: |
           set -euo pipefail
-          cargo about generate about.hbs -o /tmp/notices.md
-          diff -u THIRD-PARTY-NOTICES.md /tmp/notices.md
+          cargo about generate about.hbs -o "$RUNNER_TEMP/notices.md"
+          # Compare without regard to line endings (some licence texts carry CRLF; the
+          # repository stores LF).
+          if ! diff <(tr -d '\r' < THIRD-PARTY-NOTICES.md) <(tr -d '\r' < "$RUNNER_TEMP/notices.md") > /dev/null; then
+            echo "::error::THIRD-PARTY-NOTICES.md is out of date. Regenerate it: cargo about generate about.hbs -o THIRD-PARTY-NOTICES.md"
+            diff <(tr -d '\r' < THIRD-PARTY-NOTICES.md) <(tr -d '\r' < "$RUNNER_TEMP/notices.md") | head -40 || true
+            exit 1
+          fi
       - name: Every dependency is an exact pin from crates.io
         run: cargo metadata --format-version 1 --locked | python3 scripts/check_pins.py
       - name: Release logic
