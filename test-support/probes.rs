@@ -46,6 +46,11 @@ pub fn frame(bands_db: [f32; 7], rms_db: f32) -> FeatureFrame {
         valid: true,
         idle: false,
         rms_db,
+        // The fast level is the same steady level (a default of 0 dBFS
+        // would claim a full-scale signal).
+        fast_rms_db: rms_db,
+        long_rms_db: rms_db,
+        register: 0.5,
         peak_db: rms_db + 3.0,
         band_db: bands_db,
         centroid: 0.5,

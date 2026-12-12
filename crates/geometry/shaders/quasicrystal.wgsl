@@ -71,7 +71,7 @@ fn tile_height(kind: f32, star: f32, energy: f32, dist: f32) -> f32 {
     let k = i32(kind + 0.5);
     let base = select(0.15, 0.45, k == 1 || k == 2);
     let band = u_band(1 + k);
-    let h = edge * relief * (base + dist * (2.6 + 1.2 * u_change()) + 3.5 * energy + 1.6 * F.extra[0].z * star * (0.6 + u_onset()) + 0.5 * band);
+    let h = edge * relief * (base + dist * (2.6 + 1.2 * u_change()) + 5.0 * energy + 1.6 * F.extra[0].z * star * (0.6 + u_onset()) + 0.5 * band);
     return min(h, F.extra[1].z * 0.8);
 }
 

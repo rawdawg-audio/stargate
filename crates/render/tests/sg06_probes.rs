@@ -124,8 +124,9 @@ fn spherical_kernel_finds_the_600_cell_balls_the_cpu_finds() {
         let (p, f, rt, up) = (col(0), col(1), col(2), col(3));
         let aux: sg_geometry::math::M4 = std::array::from_fn(|c| std::array::from_fn(|k| u.aux[c][k] as f64));
         let rr = u.extra[0][0] as f64;
-        // The kernel's radius pulse: radius · (1 + 0.4 · deformation · sin(0.7 t)).
-        let ball = u.extra[0][1] as f64 * (1.0 + 0.4 * u.ctrl1[0] as f64 * (u.time[0] as f64 * 0.7).sin());
+        // The kernel's radius pulse on the integrated flow:
+        // radius · (1 + 0.4 · deformation · sin(2π · 0.8 · flow)).
+        let ball = u.extra[0][1] as f64 * (1.0 + 0.4 * u.ctrl1[0] as f64 * (std::f64::consts::TAU * 0.8 * u.phases[0] as f64).sin());
         let focal = 1.5 * u.ctrl2[0] as f64;
         let (mut agree, mut total, mut errors) = (0, 0, Vec::new());
         for py in 0..h {

@@ -273,7 +273,7 @@ fn curvature_well_kernel_bends_rays_as_the_cpu_does() {
             for pxl in 0..w {
                 let sp = screen(pxl, py, w, h);
                 let rd = norm3(add3(add3(scale3(right, sp[0]), scale3(up, sp[1])), scale3(fwd, focal)));
-                let t = lens.trace(eye, rd, steps);
+                let t = lens.trace_from(eye, rd, steps, sg_geometry::lensing::STEP_FACTOR, u.extra[5][2] as u8);
                 let o = ((py * w + pxl) * 4) as usize;
                 let gpu_dir = [px[o] as f64, px[o + 1] as f64, px[o + 2] as f64];
                 let flag = px[o + 3].round() as i32;

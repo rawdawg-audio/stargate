@@ -4,6 +4,12 @@
 // (longer between samples) are warmer.
 //
 // extra[0]: brightness gain, history length, active particles, sampling phase
+//
+// 0.2 (material only; the trajectories are untouched): accents widen the
+// filaments; colour follows identity, direction (spectral mapping) and speed; particle
+// group k (id mod 8) is lit by spectral peak slot k. (Wider quads with a
+// halo were tried: their additive overlap at the joints shifted with every
+// new sample and pulsed the image in silence — the SG-09 gate caught it.)
 
 struct VOut {
     @builtin(position) pos: vec4<f32>,
@@ -30,7 +36,7 @@ fn vs_trail(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32, @l
     var dir = sb - sa;
     if (length(dir) < 1.0e-6) { dir = vec2(1.0, 0.0); }
     let n = normalize(vec2(-dir.y, dir.x));
-    let half_w = (0.9 + 1.2 * u_onset()) * 2.0 / F.resolution.y;
+    let half_w = (0.9 + 1.2 * u_onset() + 1.5 * u_pulse()) * 2.0 / F.resolution.y;
     let corner = array<vec2<f32>, 6>(vec2(0.0, -1.0), vec2(1.0, -1.0), vec2(1.0, 1.0), vec2(0.0, -1.0), vec2(1.0, 1.0), vec2(0.0, 1.0));
     let c = corner[vi];
     let cs = mix(ca, cb, c.x);
@@ -51,7 +57,10 @@ fn vs_trail(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32, @l
     // Geometry: the particle's identity; depth: clip-space w.
     // Ripple: a brightness wave travelling down each trail from its head.
     let wave = 1.0 + 0.5 * u_ripple() * sin(TAU * (age * 3.0) - F.time.x * 5.0);
-    o.color = color_at(hue, fract(id * 0.6180339), cs.w) * F.extra[0].x * fade * depth_dim * wave * (0.35 + 0.9 * u_band(1) + 0.6 * u_rms() + 1.2 * u_pulse());
+    let heading = atan2(dir.y, dir.x) / TAU;
+    let lit = 1.0 + 2.0 * u_peak_sal(i32(id) % 8);
+    o.color = color_at(hue, fract(id * 0.6180339 + 0.25 * heading), cs.w) * F.extra[0].x * fade * depth_dim * wave * lit
+        * (0.35 + 0.9 * u_band(1) + 0.6 * u_rms() + 1.2 * u_pulse());
     return o;
 }
 

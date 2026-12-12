@@ -11,6 +11,11 @@
 // aux: isoclinic rotation applied to the scene
 // extra[0]: R, object radius (metric), duplicate-image fog (density), step limit
 // extra[1]: rings, fibres per ring, pulse (deformation), range factor
+//
+// 0.2: every animation runs on the integrated flow phase (never time ×
+// speed); pulses travel along each object's own great-circle angle and
+// each object answers its own spectral peak (object k ↔ peak slot k mod 8);
+// a soft glow where rays refocus at the antipode (artistic).
 
 const MAX_STEPS: i32 = 160;
 const MAX_FIBRES: i32 = 40;
@@ -87,7 +92,9 @@ fn fs_main(in: VsFull) -> FsOut {
     let local = normalize(vec3(pv.x, pv.y, focal));
     let p = F.cam[0];
     let d = normalize(F.cam[2] * local.x + F.cam[3] * local.y + F.cam[1] * local.z);
-    let radius = F.extra[0].y * (1.0 + 0.4 * u_deform() * sin(F.time.x * 0.7));
+    // Breathing radius on the integrated flow (≤ 1.4 × the base radius,
+    // which the engine caps at 0.45 of the eye's clearance).
+    let radius = F.extra[0].y * (1.0 + 0.4 * u_deform() * sin(TAU * 0.8 * u_flow()));
     let limit = min(i32(F.extra[0].w), MAX_STEPS);
     // Up to one and a half turns around the sphere (duplicate images).
     let max_s = 3.0 * PI * R * F.extra[1].w;
@@ -112,8 +119,10 @@ fn fs_main(in: VsFull) -> FsOut {
         out.color = vec4(select(-1.0, s, hit), h.id, h.d, 1.0);
         return out;
     }
-    // The background: the antipodal glow where every geodesic refocuses.
-    var col = F.palette[0].rgb * 0.4;
+    // The background: the antipodal glow where every geodesic refocuses
+    // (brighter toward the centre of view, where rays leave the eye).
+    let centre = exp(-dot(pv, pv) * 2.5);
+    var col = F.palette[0].rgb * 0.4 + palette(0.15) * 0.06 * centre;
     if (hit) {
         let a = s / R;
         let x = cos(a) * p + sin(a) * d;
@@ -129,10 +138,15 @@ fn fs_main(in: VsFull) -> FsOut {
         let turns = s / (TAU * R);
         // Geometry: position along the fibre; depth: geodesic distance s.
         let base = color_at(0.25 + 0.7 * fract(h.id + 0.1 * u_centroid()), h.along, s);
-        // Bands flowing along each fibre (its own great-circle angle).
-        let flow = 0.55 + 0.45 * sin(TAU * (h.along * 6.0 - F.time.x * 0.15 * (0.3 + u_ctrl_motion())));
+        // Bands flowing along each fibre (its own great-circle angle), on
+        // the integrated flow.
+        let flow = 0.55 + 0.45 * sin(TAU * (h.along * 6.0 - 1.5 * u_flow()));
         col = base * (0.2 + 0.9 * facing) * (0.6 + 0.8 * u_band(3)) * flow;
         col = col + palette(0.95) * pow(1.0 - facing, 3.0) * (0.3 + 1.2 * u_band(5));
+        // Light pulses running along the object, lit by its own peak slot.
+        let slot = i32(fract(h.id * 7.0 + 0.5 * h.id) * 8.0) % 8;
+        let run = pow(0.5 + 0.5 * sin(TAU * (h.along * 3.0 - 2.5 * u_flow() + h.id)), 10.0);
+        col = col + base * run * (0.2 + 2.2 * u_peak_sal(slot) + 1.2 * u_pulse());
         col = col * (1.0 + 1.2 * u_pulse() * flow);
         // Each turn around the sphere dims the duplicate image.
         col = col * exp(-turns * (0.6 + 2.0 * F.extra[0].z)) * (0.8 + 0.6 * u_rms());

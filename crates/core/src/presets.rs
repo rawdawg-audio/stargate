@@ -171,8 +171,8 @@ fn r_crystal() -> Vec<Route> {
     vec![
         // Chord changes raise districts and surge the glide; dynamics pulse
         // the edges; the spectrum moves the colour waves.
-        Route::new(Source::MusicalChange, Dest::Deformation, 0.25, 0.1).curve(Curve::Linear),
-        Route::new(Source::MusicalChange, Dest::Travel, 0.4, 0.05).curve(Curve::Linear),
+        Route::new(Source::MusicalChange, Dest::Deformation, 0.4, 0.1).curve(Curve::Linear),
+        Route::new(Source::MusicalChange, Dest::Travel, 0.6, 0.05).curve(Curve::Linear),
         Route::new(Source::Dynamics, Dest::Pulse, 0.9, 0.05).curve(Curve::Linear),
         Route::new(Source::HighAttack, Dest::Ripple, 0.3, 0.05).curve(Curve::Linear),
         Route::new(Source::SpectralChange, Dest::ColorPhase, 0.5, 0.1),
