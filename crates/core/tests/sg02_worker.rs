@@ -20,8 +20,17 @@ fn serial() -> std::sync::MutexGuard<'static, ()> {
     SERIAL.lock().unwrap_or_else(|p| p.into_inner())
 }
 
-fn thread_count() -> Option<usize> {
-    std::fs::read_dir("/proc/self/task").ok().map(|d| d.count())
+/// Live analysis worker threads of this process (Linux: thread names in
+/// /proc, truncated to 15 bytes). Counting only them keeps the check
+/// independent of the test harness's own threads coming and going.
+fn worker_threads() -> Option<usize> {
+    let tasks = std::fs::read_dir("/proc/self/task").ok()?;
+    Some(
+        tasks
+            .filter_map(|t| std::fs::read_to_string(t.ok()?.path().join("comm")).ok())
+            .filter(|name| name.trim_end().starts_with("stargate-analys"))
+            .count(),
+    )
 }
 
 #[test]
@@ -106,16 +115,28 @@ fn the_worker_analyses_live_audio_and_recovers_from_a_stall_with_a_gap() {
 fn starting_and_stopping_the_worker_leaves_no_thread_behind() {
     let _serial = serial();
     let inst = InstanceShared::new();
-    let before = thread_count();
+    assert_eq!(worker_threads().unwrap_or(0), 0);
     for _ in 0..20 {
         let w = AnalysisWorker::start(inst.clone()).unwrap();
         assert!(w.is_running());
+        // The counter sees the running worker (so a zero below means
+        // something). The thread names itself as it starts: allow it a moment.
+        if worker_threads().is_some() {
+            let t = Instant::now();
+            while worker_threads() != Some(1) && t.elapsed() < Duration::from_secs(2) {
+                std::thread::yield_now();
+            }
+            assert_eq!(worker_threads(), Some(1));
+        }
         w.stop(&inst.ring);
+        if let Some(n) = worker_threads() {
+            assert_eq!(n, 0, "a stopped worker's thread is still alive");
+        }
     }
     // Dropping a running worker joins it too.
     drop(AnalysisWorker::start(inst.clone()).unwrap());
-    if let (Some(a), Some(b)) = (before, thread_count()) {
-        assert_eq!(a, b, "worker threads were left behind");
+    if let Some(n) = worker_threads() {
+        assert_eq!(n, 0, "worker threads were left behind");
     }
 }
 
