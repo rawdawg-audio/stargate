@@ -10,7 +10,7 @@ Status words: **DONE** (implemented and verified by the command shown), **PARTIA
 
 | Slice | State | Evidence |
 |---|---|---|
-| A — workspace, core, GPU feasibility | PARTIAL: core, geometry (Slit Gate), render, editor, CLAP adapter done; embedded GPU editor proven on Linux (X11/XWayland, llvmpipe and Mesa D3D12) and native Windows 11 (DX12 NVIDIA, WARP); VST3 adapter and ABI audio tests next | `sg13_clap_gui`, `sg13_editor_window` |
+| A — workspace, core, GPU feasibility | DONE for what this machine can show: core, geometry (Slit Gate), render, editor, CLAP and VST3 adapters; embedded GPU editor through both real entry points on Linux (X11/XWayland, llvmpipe and Mesa D3D12) and native Windows 11 (DX12 NVIDIA, WARP); bit-exact ABI audio tests, no-allocation tests | `sg01_clap_abi` (8), `sg01_vst3_abi` (7), `sg13_clap_gui`, `sg13_vst3_gui`, `sg13_editor_window`; Windows: the same executables cross-built and run natively |
 | B — analysis and Slit Gate | PARTIAL: analyzer, worker, matrix, simulation implemented; calibration tests, headless tool pending | |
 | C–G | NOT RUN | |
 
@@ -30,4 +30,5 @@ See `docs/verification/acceptance.md`. Owner decisions: vendor `leo-aa88` and CL
 
 ## Next action
 
-VST3 adapter with the same embedding test (X11 + HWND); ABI tests for bit-exact audio through both entry points.
+Slice B: analyzer calibration tests (SG-03), modulation/simulation step responses (SG-04), worker saturation (SG-02),
+fixture generator and headless WAV→PNG renderer with manifest (SG-10).

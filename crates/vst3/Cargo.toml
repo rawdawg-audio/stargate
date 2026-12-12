@@ -1,0 +1,32 @@
+[package]
+name = "stargate-vst3"
+description = "Stargate VST3 plugin (thin adapter over the core and the shared editor)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lib]
+name = "stargate_vst3"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+sg-core.workspace = true
+sg-editor.workspace = true
+vst3.workspace = true
+
+[dev-dependencies]
+libloading.workspace = true
+stargate-vst3 = { path = "." }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+x11rb = { workspace = true, features = ["image"] }
+
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_Graphics_Gdi", "Win32_Storage_Xps"] }
+
+[lints]
+workspace = true

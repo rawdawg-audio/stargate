@@ -21,6 +21,7 @@ clack-extensions = { workspace = true, features = ["clack-plugin", "audio-ports"
 
 [dev-dependencies]
 sg-core.workspace = true
+stargate-clap = { path = "." }
 clack-host.workspace = true
 clack-extensions = { workspace = true, features = ["clack-plugin", "clack-host", "audio-ports", "params", "state", "latency", "tail", "gui", "timer"] }
 libloading.workspace = true
