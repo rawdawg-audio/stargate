@@ -1,0 +1,382 @@
+//! Factory presets (TDD §7) and the default modulation matrix.
+//!
+//! The values are tuning seeds checked against rendered sequences of the
+//! project's own synthetic fixtures (`cargo xtask visual-smoke`), not
+//! claims of quality. Every engine has at least one preset; every variant
+//! is reachable directly through the `variant` parameter.
+
+use crate::modulation::{Curve, Dest, Route, Source};
+use crate::params::{ParamId, ParamValues};
+use crate::scenes::SceneId;
+use crate::state::Preset;
+
+/// The default routes (TDD §4 "suggested default mapping"), used by the
+/// initial state and by documents that omit `routes`.
+pub fn default_routes() -> Vec<Route> {
+    vec![
+        Route::new(Source::Sub, Dest::Scale, 0.30, 1.5),
+        Route::new(Source::LowMid, Dest::Density, 0.35, 1.0),
+        Route::new(Source::HighMid, Dest::Detail, 0.25, 1.0),
+        Route::new(Source::Rms, Dest::Exposure, 0.30, 0.5),
+        Route::new(Source::Centroid, Dest::Warmth, 0.45, 2.0).bipolar(),
+        Route::new(Source::Entropy, Dest::Complexity, 0.40, 2.0),
+        Route::new(Source::Onset, Dest::Ripple, 0.45, 0.3).curve(Curve::Linear),
+        Route::new(Source::Evolution, Dest::Travel, 0.20, 3.0),
+    ]
+}
+
+/// One factory preset.
+#[derive(Debug)]
+pub struct FactoryPreset {
+    pub name: &'static str,
+    pub scene: SceneId,
+    pub variant: usize,
+    pub character: &'static str,
+    /// Parameter overrides on top of the defaults.
+    pub set: &'static [(ParamId, f64)],
+    pub routes: fn() -> Vec<Route>,
+}
+
+impl FactoryPreset {
+    pub fn values(&self) -> ParamValues {
+        let mut v = ParamValues::default();
+        v.set(ParamId::Scene, self.scene.index() as f64);
+        v.set(ParamId::Variant, self.variant as f64);
+        for (id, x) in self.set {
+            v.set(*id, *x);
+        }
+        v
+    }
+
+    pub fn preset(&self) -> Preset {
+        Preset { name: self.name.to_owned(), params: self.values(), routes: (self.routes)() }
+    }
+}
+
+use ParamId as P;
+use SceneId as S;
+
+fn r_beyond() -> Vec<Route> {
+    vec![
+        Route::new(Source::Sub, Dest::Scale, 0.35, 1.5),
+        Route::new(Source::Centroid, Dest::Warmth, 0.55, 2.0).bipolar(),
+        Route::new(Source::Evolution, Dest::Travel, 0.30, 3.0),
+        Route::new(Source::Rms, Dest::Exposure, 0.25, 0.6),
+        Route::new(Source::HighMid, Dest::Detail, 0.25, 1.0),
+        Route::new(Source::Onset, Dest::Ripple, 0.35, 0.4).curve(Curve::Linear),
+    ]
+}
+fn r_europa() -> Vec<Route> {
+    vec![
+        Route::new(Source::Pitch, Dest::Hue, 0.18, 3.0).bipolar(),
+        Route::new(Source::Harmonicity, Dest::Symmetry, 0.35, 2.0),
+        Route::new(Source::Bass, Dest::Deformation, 0.30, 2.0),
+        Route::new(Source::Rms, Dest::Exposure, 0.25, 0.8),
+        Route::new(Source::Entropy, Dest::Complexity, 0.35, 2.0),
+        Route::new(Source::Width, Dest::Rotation, 0.25, 3.0),
+    ]
+}
+fn r_bulb() -> Vec<Route> {
+    vec![
+        Route::new(Source::Bass, Dest::Scale, 0.25, 1.5),
+        Route::new(Source::Entropy, Dest::Detail, 0.35, 2.0),
+        Route::new(Source::Centroid, Dest::Warmth, 0.40, 2.0).bipolar(),
+        Route::new(Source::Rms, Dest::Exposure, 0.25, 0.6),
+        Route::new(Source::Harmonicity, Dest::Symmetry, 0.30, 2.0),
+        Route::new(Source::Onset, Dest::Ripple, 0.30, 0.4),
+    ]
+}
+fn r_cathedral() -> Vec<Route> {
+    vec![
+        Route::new(Source::Sub, Dest::Scale, 0.15, 3.0),
+        Route::new(Source::LowMid, Dest::Density, 0.30, 1.5),
+        Route::new(Source::Centroid, Dest::Warmth, 0.40, 2.5).bipolar(),
+        Route::new(Source::Evolution, Dest::Travel, 0.25, 4.0),
+        Route::new(Source::Rms, Dest::Exposure, 0.20, 0.8),
+        Route::new(Source::Balance, Dest::Asymmetry, 0.50, 1.5).bipolar(),
+    ]
+}
+fn r_euclid() -> Vec<Route> {
+    vec![
+        Route::new(Source::Sub, Dest::Curvature, 0.30, 2.0),
+        Route::new(Source::LowMid, Dest::Deformation, 0.35, 1.5),
+        Route::new(Source::Evolution, Dest::Travel, 0.30, 3.0),
+        Route::new(Source::Centroid, Dest::Warmth, 0.40, 2.0).bipolar(),
+        Route::new(Source::Rms, Dest::Exposure, 0.25, 0.6),
+        Route::new(Source::HighMid, Dest::Symmetry, 0.25, 1.0),
+    ]
+}
+fn r_horizon() -> Vec<Route> {
+    vec![
+        Route::new(Source::Sub, Dest::Curvature, 0.25, 2.5),
+        Route::new(Source::Width, Dest::Rotation, 0.40, 2.0),
+        Route::new(Source::LowMid, Dest::Scale, 0.25, 1.5),
+        Route::new(Source::Centroid, Dest::Warmth, 0.45, 2.0).bipolar(),
+        Route::new(Source::Rms, Dest::Exposure, 0.25, 0.8),
+        Route::new(Source::Evolution, Dest::Travel, 0.25, 3.0),
+    ]
+}
+fn r_fourth() -> Vec<Route> {
+    vec![
+        Route::new(Source::Bass, Dest::Rotation, 0.35, 1.5),
+        Route::new(Source::Harmonicity, Dest::Symmetry, 0.30, 2.0),
+        Route::new(Source::HighMid, Dest::Detail, 0.30, 1.0),
+        Route::new(Source::Rms, Dest::Density, 0.30, 0.6),
+        Route::new(Source::Centroid, Dest::Warmth, 0.40, 2.0).bipolar(),
+        Route::new(Source::Onset, Dest::Deformation, 0.40, 0.3).curve(Curve::Linear),
+    ]
+}
+fn r_mobius() -> Vec<Route> {
+    vec![
+        Route::new(Source::LowMid, Dest::Density, 0.40, 1.0),
+        Route::new(Source::Bass, Dest::Deformation, 0.30, 1.5),
+        Route::new(Source::Centroid, Dest::Warmth, 0.45, 2.0).bipolar(),
+        Route::new(Source::Evolution, Dest::Travel, 0.30, 3.0),
+        Route::new(Source::Rms, Dest::Exposure, 0.20, 0.6),
+    ]
+}
+fn r_klein() -> Vec<Route> {
+    vec![
+        Route::new(Source::Sub, Dest::Scale, 0.20, 2.0),
+        Route::new(Source::LowMid, Dest::Density, 0.30, 1.0),
+        Route::new(Source::Width, Dest::Rotation, 0.30, 2.0),
+        Route::new(Source::Centroid, Dest::Warmth, 0.40, 2.0).bipolar(),
+        Route::new(Source::Onset, Dest::Ripple, 0.35, 0.4),
+    ]
+}
+fn r_stairway() -> Vec<Route> {
+    vec![
+        Route::new(Source::Evolution, Dest::Travel, 0.35, 3.0),
+        Route::new(Source::Bass, Dest::Deformation, 0.25, 2.0),
+        Route::new(Source::Centroid, Dest::Warmth, 0.35, 2.5).bipolar(),
+        Route::new(Source::Rms, Dest::Exposure, 0.20, 0.8),
+        Route::new(Source::LowMid, Dest::Density, 0.25, 1.5),
+    ]
+}
+fn r_attractor() -> Vec<Route> {
+    vec![
+        Route::new(Source::Bass, Dest::Scale, 0.20, 3.0),
+        Route::new(Source::Rms, Dest::Deformation, 0.30, 1.0),
+        Route::new(Source::Centroid, Dest::Warmth, 0.45, 2.0).bipolar(),
+        Route::new(Source::LowMid, Dest::Density, 0.30, 1.5),
+        Route::new(Source::Width, Dest::Rotation, 0.30, 2.0),
+        Route::new(Source::Onset, Dest::Exposure, 0.15, 0.4),
+    ]
+}
+fn r_ocean() -> Vec<Route> {
+    vec![
+        Route::new(Source::Rms, Dest::Exposure, 0.30, 0.6),
+        Route::new(Source::Balance, Dest::Asymmetry, 0.60, 1.5).bipolar(),
+        Route::new(Source::Sub, Dest::Scale, 0.25, 2.0),
+        Route::new(Source::LowMid, Dest::Density, 0.35, 1.0),
+        Route::new(Source::Centroid, Dest::Warmth, 0.40, 2.0).bipolar(),
+        Route::new(Source::Evolution, Dest::Deformation, 0.30, 3.0),
+    ]
+}
+fn r_silence() -> Vec<Route> {
+    vec![
+        Route::new(Source::Centroid, Dest::Warmth, 0.35, 4.0).bipolar(),
+        Route::new(Source::Rms, Dest::Density, 0.20, 2.0),
+        Route::new(Source::Harmonicity, Dest::Symmetry, 0.30, 3.0),
+        Route::new(Source::Evolution, Dest::Deformation, 0.25, 4.0),
+    ]
+}
+fn r_well() -> Vec<Route> {
+    vec![
+        Route::new(Source::Bass, Dest::Deformation, 0.40, 1.5),
+        Route::new(Source::Sub, Dest::Scale, 0.25, 2.0),
+        Route::new(Source::Centroid, Dest::Warmth, 0.40, 2.0).bipolar(),
+        Route::new(Source::Rms, Dest::Exposure, 0.20, 0.8),
+        Route::new(Source::Balance, Dest::Asymmetry, 0.40, 2.0).bipolar(),
+        Route::new(Source::HighMid, Dest::Density, 0.25, 1.0),
+    ]
+}
+fn r_before() -> Vec<Route> {
+    vec![
+        Route::new(Source::Rms, Dest::Exposure, 0.35, 2.0),
+        Route::new(Source::Width, Dest::Density, 0.45, 2.0),
+        Route::new(Source::Balance, Dest::Asymmetry, 0.50, 2.0).bipolar(),
+        Route::new(Source::Evolution, Dest::Travel, 0.20, 5.0),
+        Route::new(Source::Centroid, Dest::Warmth, 0.30, 4.0).bipolar(),
+    ]
+}
+fn r_liturgy() -> Vec<Route> {
+    vec![
+        Route::new(Source::Sub, Dest::Curvature, 0.25, 6.0),
+        Route::new(Source::Evolution, Dest::Travel, 0.35, 6.0),
+        Route::new(Source::LowMid, Dest::Deformation, 0.30, 6.0),
+        Route::new(Source::Centroid, Dest::Warmth, 0.40, 6.0).bipolar(),
+        Route::new(Source::Rms, Dest::Exposure, 0.20, 6.0),
+        Route::new(Source::Harmonicity, Dest::Symmetry, 0.25, 6.0),
+    ]
+}
+
+/// The 16 factory presets, in display order.
+pub static FACTORY: [FactoryPreset; 16] = [
+    FactoryPreset {
+        name: "Beyond the Infinite",
+        scene: S::SlitGate,
+        variant: 0,
+        character: "Indigo/gold ribbons, low speed, sub and centroid, endless forward travel",
+        set: &[(P::Palette, 0.0), (P::Motion, 0.3), (P::Travel, 0.3), (P::Hue, 215.0), (P::Density, 50.0)],
+        routes: r_beyond,
+    },
+    FactoryPreset {
+        name: "Signal from Europa",
+        scene: S::JuliaAbyss,
+        variant: 0,
+        character: "Icy orbit traps, slow c variation, pitch-confidence hue",
+        set: &[(P::Palette, 2.0), (P::Motion, 0.25), (P::Symmetry, 60.0), (P::Hue, 190.0), (P::Detail, 60.0)],
+        routes: r_europa,
+    },
+    FactoryPreset {
+        name: "Recursive Revelation",
+        scene: S::Mandelbulb,
+        variant: 0,
+        character: "Softly lit branching volumes, detail from entropy, bass to scale",
+        set: &[(P::Palette, 5.0), (P::Motion, 0.25), (P::Detail, 55.0), (P::Exposure, -0.3), (P::Density, 30.0)],
+        routes: r_bulb,
+    },
+    FactoryPreset {
+        name: "Impossible Cathedral",
+        scene: S::IfsCathedral,
+        variant: 0,
+        character: "Arch-like mirrored chambers, slow FOV-safe drift",
+        set: &[(P::Palette, 6.0), (P::Motion, 0.2), (P::Travel, 0.12), (P::Detail, 55.0), (P::Density, 35.0)],
+        routes: r_cathedral,
+    },
+    FactoryPreset {
+        name: "Euclid Was Wrong",
+        scene: S::HyperbolicLabyrinth,
+        variant: 0,
+        character: "Tessellated arches, audio to R and deformation, gentle geodesic travel",
+        set: &[(P::Palette, 0.0), (P::Travel, 0.2), (P::CurvatureRadius, 1.0), (P::Deformation, 30.0), (P::Hue, 230.0)],
+        routes: r_euclid,
+    },
+    FactoryPreset {
+        name: "No End to the Horizon",
+        scene: S::SphericalContinuum,
+        variant: 0,
+        character: "Great-circle navigation, curved-light repeat, warm soft glow",
+        set: &[(P::Palette, 6.0), (P::Travel, 0.18), (P::CurvatureRadius, 1.5), (P::Hue, 30.0), (P::Bloom, 30.0)],
+        routes: r_horizon,
+    },
+    FactoryPreset {
+        name: "The Fourth Coordinate",
+        scene: S::Hyperspace,
+        variant: 0,
+        character: "Tesseract with selectable higher polytopes, XW/YW rotation",
+        set: &[(P::Palette, 3.0), (P::DimensionRotation, 0.35), (P::Motion, 0.3), (P::Symmetry, 20.0), (P::Density, 60.0)],
+        routes: r_fourth,
+    },
+    FactoryPreset {
+        name: "The Non-Orientable Universe",
+        scene: S::OneSidedUniverse,
+        variant: 0,
+        character: "Travelling coloured markers on a Möbius strip, low-mid to thickness",
+        set: &[(P::Palette, 1.0), (P::Motion, 0.3), (P::Symmetry, 40.0), (P::Density, 70.0)],
+        routes: r_mobius,
+    },
+    FactoryPreset {
+        name: "Klein Paradox",
+        scene: S::OneSidedUniverse,
+        variant: 1,
+        character: "Immersed Klein bottle, visible continuity and self-intersection",
+        set: &[(P::Palette, 5.0), (P::Motion, 0.25), (P::Symmetry, 30.0), (P::Density, 55.0), (P::Hue, 260.0)],
+        routes: r_klein,
+    },
+    FactoryPreset {
+        name: "Stairway to Nowhere",
+        scene: S::ImpossibleCathedral,
+        variant: 0,
+        character: "Portal loop, ascending apparent passages, minimal bloom",
+        set: &[(P::Palette, 4.0), (P::Travel, 0.25), (P::Bloom, 10.0), (P::Deformation, 50.0), (P::Detail, 70.0)],
+        routes: r_stairway,
+    },
+    FactoryPreset {
+        name: "A Strange Attractor Called Home",
+        scene: S::ChaoticAttractor,
+        variant: 0,
+        character: "Slowly flowing Lorenz trails, stable integration",
+        set: &[(P::Palette, 1.0), (P::Motion, 0.4), (P::Density, 70.0), (P::Detail, 60.0), (P::Feedback, 20.0)],
+        routes: r_attractor,
+    },
+    FactoryPreset {
+        name: "Alien Ocean",
+        scene: S::GyroidOcean,
+        variant: 0,
+        character: "Gyroid labyrinth, RMS emission, spectral asymmetry",
+        set: &[(P::Palette, 7.0), (P::Travel, 0.15), (P::Density, 40.0), (P::Hue, 160.0)],
+        routes: r_ocean,
+    },
+    FactoryPreset {
+        name: "The Geometry of Silence",
+        scene: S::Quasicrystal,
+        variant: 0,
+        character: "Penrose rhombs, minimal motion, soft centroid tint",
+        set: &[(P::Palette, 4.0), (P::Motion, 0.08), (P::Travel, 0.03), (P::Bloom, 15.0), (P::Exposure, -0.8)],
+        routes: r_silence,
+    },
+    FactoryPreset {
+        name: "Well of Eternity",
+        scene: S::CurvatureWell,
+        variant: 0,
+        character: "Warped rings, finite lens near the centre, bass deflection",
+        set: &[(P::Palette, 6.0), (P::Motion, 0.25), (P::Deformation, 40.0), (P::Density, 50.0)],
+        routes: r_well,
+    },
+    FactoryPreset {
+        name: "Before Creation",
+        scene: S::SlitGate,
+        variant: 1,
+        character: "Nearly dark palette, very slow emergence, wide stereo ribbons",
+        set: &[
+            (P::Palette, 4.0),
+            (P::Motion, 0.1),
+            (P::Travel, 0.06),
+            (P::Exposure, -1.6),
+            (P::StereoInfluence, 80.0),
+            (P::Responsiveness, 6.0),
+        ],
+        routes: r_before,
+    },
+    FactoryPreset {
+        name: "Interstellar Liturgy",
+        scene: S::HyperbolicLabyrinth,
+        variant: 1,
+        character: "Sustained ambient tail, 6 s response, violet/gold arches and depth",
+        set: &[(P::Palette, 5.0), (P::Responsiveness, 6.0), (P::Travel, 0.12), (P::CurvatureRadius, 1.8), (P::Hue, 280.0)],
+        routes: r_liturgy,
+    },
+];
+
+pub fn find(name: &str) -> Option<&'static FactoryPreset> {
+    FACTORY.iter().find(|p| p.name.eq_ignore_ascii_case(name))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::modulation::validate_routes;
+
+    #[test]
+    fn every_engine_has_a_preset_and_routes_are_valid() {
+        for s in SceneId::ALL {
+            assert!(FACTORY.iter().any(|p| p.scene == s), "{s:?} has no preset");
+        }
+        for p in FACTORY.iter() {
+            let routes = (p.routes)();
+            assert!((4..=8).contains(&routes.len()), "{}", p.name);
+            validate_routes(&routes).unwrap();
+            assert!(p.variant < p.scene.variant_count());
+            let v = p.values();
+            assert_eq!(v.scene(), p.scene);
+            assert_eq!(v.effective_variant(), p.variant);
+        }
+        let mut names: Vec<_> = FACTORY.iter().map(|p| p.name).collect();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), 16);
+        validate_routes(&default_routes()).unwrap();
+    }
+}

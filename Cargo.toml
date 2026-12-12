@@ -1,0 +1,64 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/geometry", "crates/render", "crates/editor", "crates/clap"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.99"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/rawdawg-audio/stargate"
+authors = ["Leonardo Araujo"]
+publish = false
+
+[workspace.dependencies]
+sg-core = { path = "crates/core", package = "stargate-core" }
+sg-geometry = { path = "crates/geometry", package = "stargate-geometry" }
+sg-render = { path = "crates/render", package = "stargate-render" }
+sg-editor = { path = "crates/editor", package = "stargate-editor" }
+realfft = "=3.5.1"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
+bytemuck = { version = "=1.25.2", features = ["derive"] }
+wgpu = { version = "=30.0.2", default-features = false, features = ["std", "parking_lot", "dx12", "gles", "vulkan", "wgsl"] }
+egui = { version = "=0.37.0", default-features = false, features = ["default_fonts"] }
+egui-wgpu = { version = "=0.37.0", default-features = false }
+baseview = { version = "=0.4.2" }
+raw-window-handle = "=0.6.2"
+hound = "=3.5.1"
+png = "=0.18.1"
+sha2 = "=0.11.3"
+libloading = "=0.9.1"
+clack-plugin = "=0.2.0"
+clack-host = "=0.2.0"
+clack-extensions = { version = "=0.2.0" }
+vst3 = "=0.3.0"
+x11rb = "=0.14.0"
+windows-sys = { version = "=0.101.0" }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "allow"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+# Style lints that fight index-heavy DSP, geometry and measurement code.
+needless_range_loop = "allow"
+manual_is_multiple_of = "allow"
+manual_range_contains = "allow"
+too_many_arguments = "allow"
+type_complexity = "allow"
+excessive_precision = "allow"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+debug = false
+strip = "debuginfo"
+
+[profile.dev]
+opt-level = 1
+
+[profile.test]
+opt-level = 2

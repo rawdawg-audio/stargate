@@ -1,0 +1,20 @@
+[package]
+name = "stargate-geometry"
+description = "Stargate geometry: CPU reference mathematics, engine state and camera, uniform layout and the WGSL kernels (no GPU dependency)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lib]
+name = "sg_geometry"
+
+[dependencies]
+sg-core.workspace = true
+bytemuck.workspace = true
+
+[lints]
+workspace = true

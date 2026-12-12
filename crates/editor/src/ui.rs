@@ -1,0 +1,457 @@
+//! The editor's controls (egui). Layout (TDD §8): a toolbar (scene, preset,
+//! reset view, pause, presentation, controls toggle), the viewport, a side
+//! panel with the simple controls first and the advanced ones behind
+//! disclosures, and an optional strip of real analysis telemetry.
+//!
+//! Every control here changes state that the simulation or renderer reads.
+//! A scene-specific control the current scene does not use is shown
+//! disabled with the reason; nothing is an inert widget.
+
+use crate::port::EditorContext;
+use sg_core::analysis::{FeatureFrame, BAND_NAMES};
+use sg_core::modulation::{Curve, Dest, Polarity, Route, Source, MAX_ROUTES};
+use sg_core::params::{Kind, Mapping, ParamId, PALETTE_NAMES};
+use sg_core::presets::FACTORY;
+use sg_core::scenes::{Fidelity, SceneControl, SceneId};
+use sg_core::sim::{Simulation, VisualState};
+use sg_core::state::Quality;
+use std::sync::atomic::Ordering;
+
+/// Editor-local UI state (not saved, except where it writes preferences).
+#[derive(Debug, Clone)]
+pub struct UiState {
+    /// Viewport rectangle in points, from the last layout.
+    pub viewport_rect: egui::Rect,
+    /// User view offset (yaw, pitch) from dragging the viewport.
+    pub view: [f64; 2],
+    /// The user asked for the presentation (fullscreen) view.
+    pub presentation_requested: bool,
+    /// Index of the factory preset last chosen (display only).
+    pub preset: Option<usize>,
+}
+
+impl Default for UiState {
+    fn default() -> Self {
+        UiState {
+            viewport_rect: egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(640.0, 400.0)),
+            view: [0.0, 0.0],
+            presentation_requested: false,
+            preset: None,
+        }
+    }
+}
+
+/// Requests from the UI that the session carries out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UiAction {
+    ResetView,
+    RetryGpu,
+}
+
+/// What the UI reads.
+pub struct UiEnv<'a> {
+    pub ctx: &'a EditorContext,
+    pub features: Option<&'a FeatureFrame>,
+    pub sim: &'a Simulation,
+    pub vs: &'a VisualState,
+    pub viewport: Option<egui::TextureId>,
+    pub renderer_error: Option<String>,
+}
+
+/// Dark theme.
+pub fn visuals() -> egui::Visuals {
+    let mut v = egui::Visuals::dark();
+    v.panel_fill = egui::Color32::from_rgb(12, 12, 20);
+    v.window_fill = egui::Color32::from_rgb(14, 14, 24);
+    v.extreme_bg_color = egui::Color32::from_rgb(6, 6, 12);
+    v.selection.bg_fill = egui::Color32::from_rgb(52, 70, 150);
+    v
+}
+
+fn fidelity_label(f: Fidelity) -> &'static str {
+    match f {
+        Fidelity::Exact => "exact geometry, bounded sampling",
+        Fidelity::Projection => "exact object, declared projection",
+        Fidelity::Immersion => "immersion (self-intersecting by necessity)",
+        Fidelity::NonPhysical => "deliberately non-physical identification",
+        Fidelity::Artistic => "artistic approximation",
+    }
+}
+
+/// A parameter slider that reports begin/set/end gestures to the host.
+fn param_slider(ui: &mut egui::Ui, env: &UiEnv, id: ParamId, label: &str, enabled: bool, tip: &str) {
+    let d = id.desc();
+    let port = &env.ctx.port;
+    let mut v = env.ctx.inst.params.get(id);
+    let slider = egui::Slider::new(&mut v, d.min..=d.max)
+        .logarithmic(d.mapping == Mapping::Log)
+        .text(label)
+        .custom_formatter(|x, _| d.format_plain(x))
+        .custom_parser(|t| d.parse_plain(t));
+    let slider = if d.kind == Kind::Int { slider.integer() } else { slider };
+    let resp = ui.add_enabled(enabled, slider).on_hover_text(tip).on_disabled_hover_text(tip);
+    if resp.drag_started() {
+        port.begin(id);
+    }
+    if resp.changed() {
+        if resp.dragged() || resp.drag_started() {
+            port.set(id, v);
+        } else {
+            port.begin(id);
+            port.set(id, v);
+            port.end(id);
+        }
+    }
+    if resp.drag_stopped() {
+        port.end(id);
+    }
+    if resp.double_clicked() {
+        port.begin(id);
+        port.set(id, d.default);
+        port.end(id);
+    }
+}
+
+fn set_discrete(env: &UiEnv, id: ParamId, v: f64) {
+    env.ctx.port.begin(id);
+    env.ctx.port.set(id, v);
+    env.ctx.port.end(id);
+}
+
+fn toggle_param(ui: &mut egui::Ui, env: &UiEnv, id: ParamId, label: &str, tip: &str) {
+    let mut on = env.ctx.inst.params.get(id) >= 0.5;
+    if ui.checkbox(&mut on, label).on_hover_text(tip).changed() {
+        set_discrete(env, id, if on { 1.0 } else { 0.0 });
+    }
+}
+
+fn apply_preset(env: &UiEnv, index: usize) {
+    let p = &FACTORY[index];
+    let values = p.values();
+    // A coherent update: every parameter (except bypass, which belongs to
+    // the host) with its own gesture, then the routes.
+    for id in ParamId::ALL {
+        if id == ParamId::Bypass || id == ParamId::PauseVisual {
+            continue;
+        }
+        let v = values.get(id);
+        if env.ctx.inst.params.get(id) != v {
+            set_discrete(env, id, v);
+        }
+    }
+    let routes = (p.routes)();
+    env.ctx.inst.update_extra(|e| e.routes = routes);
+    env.ctx.port.state_changed();
+}
+
+fn toolbar(ui: &mut egui::Ui, state: &mut UiState, env: &UiEnv, actions: &mut Vec<UiAction>) {
+    let params = env.ctx.inst.params.snapshot();
+    ui.horizontal(|ui| {
+        let scene = params.scene();
+        egui::ComboBox::from_id_salt("scene").width(190.0).selected_text(scene.name()).show_ui(ui, |ui| {
+            for s in SceneId::ALL {
+                if ui.selectable_label(s == scene, s.name()).on_hover_text(s.info().truth).clicked() && s != scene {
+                    set_discrete(env, ParamId::Scene, s.index() as f64);
+                    set_discrete(env, ParamId::Variant, 0.0);
+                }
+            }
+        });
+        let preset_text = state.preset.map(|i| FACTORY[i].name).unwrap_or("Preset…");
+        egui::ComboBox::from_id_salt("preset").width(220.0).selected_text(preset_text).show_ui(ui, |ui| {
+            for (i, p) in FACTORY.iter().enumerate() {
+                if ui.selectable_label(state.preset == Some(i), p.name).on_hover_text(p.character).clicked() {
+                    apply_preset(env, i);
+                    state.preset = Some(i);
+                }
+            }
+        });
+        if ui.button("Reset View").on_hover_text("Restart the camera, time and visual history (audio is untouched)").clicked() {
+            actions.push(UiAction::ResetView);
+        }
+        let paused = params.flag(ParamId::PauseVisual);
+        if ui
+            .selectable_label(paused, if paused { "Resume" } else { "Pause" })
+            .on_hover_text("Freeze the visuals (Space). Audio never pauses.")
+            .clicked()
+        {
+            set_discrete(env, ParamId::PauseVisual, if paused { 0.0 } else { 1.0 });
+        }
+        if ui.selectable_label(state.presentation_requested, "Present").on_hover_text("Large presentation view; Escape returns").clicked() {
+            state.presentation_requested = !state.presentation_requested;
+        }
+        let extra = env.ctx.inst.extra();
+        let mut visible = extra.prefs.controls_visible;
+        if ui.selectable_label(visible, "Controls").on_hover_text("Show or hide the control panel").clicked() {
+            visible = !visible;
+            env.ctx.inst.update_extra(|e| e.prefs.controls_visible = visible);
+            env.ctx.port.state_changed();
+        }
+    });
+}
+
+fn scene_controls(ui: &mut egui::Ui, env: &UiEnv) {
+    let params = env.ctx.inst.params.snapshot();
+    let scene = params.scene();
+    let variant = params.effective_variant();
+    let stored = params.get(ParamId::Variant).round() as usize;
+    ui.horizontal(|ui| {
+        ui.label("Variant");
+        egui::ComboBox::from_id_salt("variant").width(200.0).selected_text(scene.info().variants[variant]).show_ui(ui, |ui| {
+            for (i, name) in scene.info().variants.iter().enumerate() {
+                if ui.selectable_label(i == variant, *name).clicked() {
+                    set_discrete(env, ParamId::Variant, i as f64);
+                }
+            }
+        });
+    });
+    if stored != variant {
+        ui.colored_label(
+            egui::Color32::from_rgb(220, 180, 90),
+            format!("Variant {stored} is beyond {}; showing {}", scene.name(), variant),
+        );
+    }
+    let controls = [
+        (SceneControl::Scale, ParamId::Scale, "Scale"),
+        (SceneControl::Detail, ParamId::Detail, "Complexity"),
+        (SceneControl::CurvatureRadius, ParamId::CurvatureRadius, "Curvature R"),
+        (SceneControl::Symmetry, ParamId::Symmetry, "Symmetry"),
+        (SceneControl::Deformation, ParamId::Deformation, "Deformation"),
+        (SceneControl::DimensionRotation, ParamId::DimensionRotation, "4D Rotation"),
+        (SceneControl::Density, ParamId::Density, "Density"),
+    ];
+    for (c, id, label) in controls {
+        if c == SceneControl::Detail {
+            continue; // in the simple section
+        }
+        let applies = scene.control_applies(variant, c);
+        let tip = match scene.control_meaning(c) {
+            Some(m) if applies => m.to_string(),
+            Some(m) => format!("{m} — not used by this variant"),
+            None => format!("Not used by {}", scene.name()),
+        };
+        param_slider(ui, env, id, label, applies, &tip);
+    }
+}
+
+fn routes_ui(ui: &mut egui::Ui, env: &UiEnv) {
+    let extra = env.ctx.inst.extra();
+    let mut routes = extra.routes.clone();
+    let scene = env.vs.scene;
+    let variant = env.vs.variant;
+    let mut changed = false;
+    let mut remove = None;
+    for (i, r) in routes.iter_mut().enumerate() {
+        ui.push_id(i, |ui| {
+            ui.horizontal(|ui| {
+                egui::ComboBox::from_id_salt("src").width(110.0).selected_text(r.source.label()).show_ui(ui, |ui| {
+                    for s in Source::ALL {
+                        changed |= ui.selectable_value(&mut r.source, s, s.label()).changed();
+                    }
+                });
+                ui.label("→");
+                let applies = r.dest.applies(scene, variant);
+                let dest_text = if applies { r.dest.label().to_string() } else { format!("{} (n/a)", r.dest.label()) };
+                egui::ComboBox::from_id_salt("dst").width(130.0).selected_text(dest_text).show_ui(ui, |ui| {
+                    for d in Dest::ALL {
+                        changed |= ui.selectable_value(&mut r.dest, d, d.label()).changed();
+                    }
+                });
+                if ui.small_button("✕").on_hover_text("Remove route").clicked() {
+                    remove = Some(i);
+                }
+            });
+            ui.horizontal(|ui| {
+                changed |= ui.add(egui::Slider::new(&mut r.amount, -1.0..=1.0).text("amt").fixed_decimals(2)).changed();
+                changed |=
+                    ui.add(egui::Slider::new(&mut r.response_s, 0.05..=20.0).logarithmic(true).text("s").fixed_decimals(2)).changed();
+            });
+            ui.horizontal(|ui| {
+                let bip = r.polarity == Polarity::Bipolar;
+                if ui.selectable_label(bip, if bip { "bipolar" } else { "unipolar" }).clicked() {
+                    r.polarity = if bip { Polarity::Unipolar } else { Polarity::Bipolar };
+                    changed = true;
+                }
+                for (c, name) in [(Curve::Linear, "lin"), (Curve::Smooth, "smooth"), (Curve::SoftLog, "log")] {
+                    changed |= ui.selectable_value(&mut r.curve, c, name).changed();
+                }
+                let live = env.sim.matrix().route_value(i);
+                ui.add(egui::ProgressBar::new(live.abs().min(1.0) as f32).desired_width(60.0).text(format!("{live:+.2}")))
+                    .on_hover_text("Live smoothed contribution (real analysis)");
+            });
+            ui.separator();
+        });
+    }
+    if let Some(i) = remove {
+        routes.remove(i);
+        changed = true;
+    }
+    if routes.len() < MAX_ROUTES && ui.button("+ Add route").clicked() {
+        routes.push(Route::new(Source::Rms, Dest::Exposure, 0.2, 1.0));
+        changed = true;
+    }
+    if changed && sg_core::modulation::validate_routes(&routes).is_ok() {
+        env.ctx.inst.update_extra(|e| e.routes = routes);
+        env.ctx.port.state_changed();
+    }
+}
+
+fn prefs_ui(ui: &mut egui::Ui, env: &UiEnv) {
+    let extra = env.ctx.inst.extra();
+    let mut prefs = extra.prefs;
+    ui.horizontal(|ui| {
+        ui.label("Quality");
+        for q in Quality::ALL {
+            ui.selectable_value(&mut prefs.quality, q, q.label());
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.label("Frame cap");
+        ui.selectable_value(&mut prefs.fps, 30, "30");
+        ui.selectable_value(&mut prefs.fps, 60, "60");
+    });
+    ui.checkbox(&mut prefs.comfort, "Comfort mode").on_hover_text("Slower transitions, reduced flashes, bloom and ripple");
+    ui.checkbox(&mut prefs.debug_strip, "Analysis strip").on_hover_text("Show the real analysis values under the viewport");
+    if prefs != extra.prefs {
+        env.ctx.inst.update_extra(|e| e.prefs = prefs);
+        env.ctx.port.state_changed();
+    }
+}
+
+fn side_panel(ui: &mut egui::Ui, env: &UiEnv) {
+    let params = env.ctx.inst.params.snapshot();
+    let scene = params.scene();
+    egui::ScrollArea::vertical().show(ui, |ui| {
+        ui.heading(scene.name());
+        ui.label(egui::RichText::new(format!("{} · {}", scene.info().class, fidelity_label(scene.info().fidelity))).small().weak());
+        ui.label(egui::RichText::new(scene.info().truth).small());
+        ui.separator();
+        param_slider(ui, env, ParamId::Sensitivity, "Sensitivity", true, ParamId::Sensitivity.desc().tooltip);
+        param_slider(ui, env, ParamId::Responsiveness, "Reactivity", true, ParamId::Responsiveness.desc().tooltip);
+        param_slider(ui, env, ParamId::Motion, "Motion", true, ParamId::Motion.desc().tooltip);
+        param_slider(ui, env, ParamId::Travel, "Travel", true, ParamId::Travel.desc().tooltip);
+        let detail_tip = scene.control_meaning(SceneControl::Detail).unwrap_or("Scene detail");
+        param_slider(ui, env, ParamId::Detail, "Complexity", true, detail_tip);
+        let pal = params.get(ParamId::Palette).round() as usize;
+        ui.horizontal(|ui| {
+            ui.label("Palette");
+            egui::ComboBox::from_id_salt("palette").width(180.0).selected_text(PALETTE_NAMES[pal.min(7)]).show_ui(ui, |ui| {
+                for (i, n) in PALETTE_NAMES.iter().enumerate() {
+                    if ui.selectable_label(i == pal, *n).clicked() {
+                        set_discrete(env, ParamId::Palette, i as f64);
+                    }
+                }
+            });
+        });
+        param_slider(ui, env, ParamId::Exposure, "Exposure", true, ParamId::Exposure.desc().tooltip);
+        ui.separator();
+        egui::CollapsingHeader::new("Scene").default_open(false).show(ui, |ui| scene_controls(ui, env));
+        egui::CollapsingHeader::new("Look and audio").default_open(false).show(ui, |ui| {
+            param_slider(ui, env, ParamId::Hue, "Hue", true, ParamId::Hue.desc().tooltip);
+            param_slider(ui, env, ParamId::Zoom, "Zoom", true, ParamId::Zoom.desc().tooltip);
+            param_slider(ui, env, ParamId::Bloom, "Bloom", true, ParamId::Bloom.desc().tooltip);
+            param_slider(ui, env, ParamId::Feedback, "Feedback", true, ParamId::Feedback.desc().tooltip);
+            param_slider(ui, env, ParamId::AudioAmount, "Audio amount", true, ParamId::AudioAmount.desc().tooltip);
+            param_slider(ui, env, ParamId::StereoInfluence, "Stereo", true, ParamId::StereoInfluence.desc().tooltip);
+            param_slider(ui, env, ParamId::Seed, "Seed", true, ParamId::Seed.desc().tooltip);
+            toggle_param(ui, env, ParamId::PauseVisual, "Pause visuals", ParamId::PauseVisual.desc().tooltip);
+        });
+        egui::CollapsingHeader::new("Modulation").default_open(false).show(ui, |ui| routes_ui(ui, env));
+        egui::CollapsingHeader::new("Rendering").default_open(false).show(ui, |ui| prefs_ui(ui, env));
+    });
+}
+
+fn meter(ui: &mut egui::Ui, label: &str, v: f32, text: String) {
+    ui.vertical(|ui| {
+        ui.label(egui::RichText::new(label).small());
+        ui.add(egui::ProgressBar::new(v.clamp(0.0, 1.0)).desired_width(56.0).text(text));
+    });
+}
+
+fn debug_strip(ui: &mut egui::Ui, env: &UiEnv) {
+    let t = &env.ctx.inst.telemetry;
+    ui.horizontal_wrapped(|ui| match env.features {
+        Some(f) if f.valid => {
+            for (b, name) in BAND_NAMES.iter().enumerate() {
+                let n = ((f.band_db[b] + 72.0) / 66.0).clamp(0.0, 1.0);
+                meter(ui, name, n, format!("{:.0}", f.band_db[b]));
+            }
+            meter(ui, "RMS", ((f.rms_db + 72.0) / 66.0).clamp(0.0, 1.0), format!("{:.1} dB", f.rms_db));
+            meter(ui, "Centroid", f.centroid, format!("{:.0} Hz", f.centroid_hz));
+            let pitch = if f.pitch_hz > 0.0 { format!("{:.1} Hz", f.pitch_hz) } else { "—".into() };
+            meter(ui, "Pitch conf.", f.pitch_confidence, pitch);
+            meter(ui, "Onset", f.onset, format!("{}", f.onsets));
+            meter(ui, "Width", f.width, format!("ρ {:+.2}", f.correlation));
+            ui.label(egui::RichText::new(if f.idle { "idle" } else { "live" }).small());
+        }
+        _ => {
+            ui.label("No input analysed (host not processing, bypassed, or silent).");
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.label(
+            egui::RichText::new(format!(
+                "dropped {} frames · gaps {} · lag {} · frames {} · {}",
+                env.ctx.inst.ring.dropped_frames(),
+                t.analysis_gaps.load(Ordering::Relaxed),
+                t.analysis_lag_frames.load(Ordering::Relaxed),
+                env.ctx.status.scene_frames.load(Ordering::Relaxed),
+                env.ctx.status.adapter()
+            ))
+            .small()
+            .weak(),
+        );
+    });
+}
+
+/// Builds the UI for one frame and returns the requested actions.
+pub fn draw(ui: &mut egui::Ui, state: &mut UiState, env: &UiEnv) -> Vec<UiAction> {
+    let mut actions = Vec::new();
+    let extra = env.ctx.inst.extra();
+    let presenting = state.presentation_requested;
+    if !presenting {
+        egui::Panel::top("toolbar").show(ui, |ui| toolbar(ui, state, env, &mut actions));
+        if extra.prefs.debug_strip {
+            egui::Panel::bottom("strip").show(ui, |ui| debug_strip(ui, env));
+        }
+        if extra.prefs.controls_visible {
+            egui::Panel::right("controls").resizable(true).default_size(300.0).min_size(240.0).show(ui, |ui| side_panel(ui, env));
+        }
+    }
+    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(egui::Color32::BLACK)).show(ui, |ui| {
+        let rect = ui.available_rect_before_wrap();
+        state.viewport_rect = rect;
+        let resp = ui.allocate_rect(rect, egui::Sense::click_and_drag());
+        if let Some(id) = env.viewport {
+            ui.painter().image(id, rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+        }
+        if resp.dragged() {
+            let d = resp.drag_delta();
+            state.view[0] = (state.view[0] + d.x as f64 * 0.005).clamp(-std::f64::consts::PI, std::f64::consts::PI);
+            state.view[1] = (state.view[1] + d.y as f64 * 0.005).clamp(-1.2, 1.2);
+        }
+        if resp.double_clicked() {
+            actions.push(UiAction::ResetView);
+        }
+        if presenting {
+            resp.on_hover_text("Presentation view — Escape or the button returns");
+            let r = egui::Rect::from_min_size(rect.min + egui::vec2(8.0, 8.0), egui::vec2(110.0, 22.0));
+            if ui.put(r, egui::Button::new("Leave presentation")).clicked() {
+                state.presentation_requested = false;
+            }
+        }
+        if let Some(err) = &env.renderer_error {
+            let r = egui::Rect::from_center_size(rect.center(), egui::vec2(rect.width().min(460.0), 120.0));
+            ui.scope_builder(egui::UiBuilder::new().max_rect(r), |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.label(egui::RichText::new("The scene cannot be rendered").strong());
+                    ui.label(egui::RichText::new(err).small());
+                    ui.label(egui::RichText::new("Audio is unaffected. Parameters and saving still work.").small());
+                    if ui.button("Retry").clicked() {
+                        actions.push(UiAction::RetryGpu);
+                    }
+                });
+            });
+        }
+    });
+    actions
+}

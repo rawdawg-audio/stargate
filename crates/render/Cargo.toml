@@ -1,0 +1,23 @@
+[package]
+name = "stargate-render"
+description = "Stargate wgpu renderer: device ownership, engine pipelines, HDR post-processing, readback for the headless renderer and tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lib]
+name = "sg_render"
+
+[dependencies]
+sg-core.workspace = true
+sg-geometry.workspace = true
+wgpu.workspace = true
+bytemuck.workspace = true
+pollster = "=1.0.3"
+
+[lints]
+workspace = true

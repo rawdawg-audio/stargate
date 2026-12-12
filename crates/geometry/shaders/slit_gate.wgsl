@@ -1,0 +1,113 @@
+// Engine 0 — Slit Gate: procedural slit-scan optics.
+//
+// Virtual light planes (a cylinder of planes around the travel axis in the
+// radial variant, a floor/ceiling pair in the parallel variant) carry a
+// procedural "artwork" of seven luminous ribbons, one per analysis band.
+// Each pixel integrates a bounded number of samples of that artwork along
+// the moving slit (the travel direction), which turns the ribbons into
+// longitudinal streaks receding to the horizon, as a slit-scan exposure
+// does. Everything is generated here; no footage or images.
+//
+// extra[0]: travel position (wrapped by the artwork period), slit
+//           rotation, plane radius/height, ripple phase
+// extra[1], extra[2].xyz: ribbon centres (0…1 across the planes)
+// extra[3]: streak length, horizon displacement phase, ribbon drift, -
+
+const ART_PERIOD: f32 = 64.0;
+const RIBBON_K = array<i32, 7>(64, 48, 40, 32, 27, 24, 21);
+
+fn ribbon_centre(b: i32) -> f32 {
+    if (b < 4) { return F.extra[1][b]; }
+    return F.extra[2][b - 4];
+}
+
+// The artwork on the planes at transverse coordinate u (periodic, 0…1) and
+// longitudinal coordinate v (along the travel axis). `contrast` fades the
+// slit pattern where it would alias.
+fn artwork(u_in: f32, v: f32, contrast: f32, radial: bool) -> vec3<f32> {
+    var u = u_in;
+    // Symmetry folds the planes into mirrored repetitions.
+    let reps = 1.0 + floor(u_symmetry() * 4.0 + 0.5);
+    let folded = abs(fract(u * reps) * 2.0 - 1.0);
+    u = mix(u, folded, smoothstep(0.05, 0.25, u_symmetry()));
+    // Entropy-driven angular disorder.
+    // (Periodic in v with the artwork period, so travel can wrap.)
+    u = u + u_complexity() * 0.05 * sin(u * 61.0 + TAU * v / 8.0) * sin(u * 23.0 - TAU * v / 16.0);
+    var col = vec3(0.0);
+    let width_base = 0.012 + 0.05 * u_density();
+    for (var b = 0; b < 7; b = b + 1) {
+        let lvl = u_band(b);
+        let c = ribbon_centre(b);
+        var du = u - c;
+        if (radial) { du = du - round(du); }
+        let w = width_base * (0.6 + 1.4 * lvl);
+        let prof = exp(-(du * du) / (w * w));
+        // Light planes: a slit grating with a per-ribbon period.
+        // Periods divide ART_PERIOD, so the pattern is continuous when the
+        // travel position wraps.
+        let period = ART_PERIOD / f32(RIBBON_K[b]);
+        let phase = 0.5 + 0.5 * cos(TAU * (v / period + 0.13 * f32(b)));
+        let slits = mix(0.55, pow(phase, 6.0), contrast);
+        let energy = 0.10 + 1.6 * lvl;
+        let tint = palette(0.30 + 0.62 * f32(b) / 6.0 + 0.18 * (u_centroid() - 0.5));
+        col = col + tint * energy * prof * slits;
+    }
+    // A faint field of fine slits between the ribbons.
+    let fine = pow(0.5 + 0.5 * cos(TAU * v * 3.0), 24.0) * contrast;
+    col = col + palette(0.15) * 0.05 * fine;
+    return col;
+}
+
+@fragment
+fn fs_main(in: VsFull) -> FsOut {
+    var p = screen_uv(in.pos) / max(u_zoom(), 0.05);
+    p = rot2(F.extra[0].y + 0.4 * u_roll()) * p;
+    let radial = u_variant() == 0;
+    let travel = F.extra[0].x;
+    let radius = F.extra[0].z;
+    let streak = F.extra[3].x;
+    let r = length(p);
+    // Onset ripple: a bounded radial wave.
+    let ripple = u_ripple() * 0.035 * sin(TAU * (r * 5.0 - F.extra[0].w)) * exp(-1.5 * r);
+
+    var u: f32;
+    var z: f32;
+    var horizon_glow = 0.0;
+    if (radial) {
+        let rr = max(r + ripple, 0.002);
+        z = radius / rr;
+        u = atan2(p.y, p.x) / TAU + 0.5;
+        horizon_glow = exp(-rr * 9.0);
+    } else {
+        // Floor and ceiling; the horizon line is displaced by a slow wave.
+        let disp = u_deform() * 0.12 * sin(p.x * 2.3 + F.extra[3].y) * (0.6 + 0.4 * sin(p.x * 0.7 - F.extra[3].y * 0.5));
+        let y = p.y - disp + ripple;
+        let h = max(abs(y), 0.002);
+        z = radius / h;
+        u = fract(p.x * z * 0.08 + select(0.0, 0.37, y > 0.0) + 0.5);
+        horizon_glow = exp(-h * 14.0);
+    }
+    // Derivative-based anti-aliasing of the slit pattern (uniform control flow).
+    let dz = fwidth(z);
+    let contrast = clamp(1.4 - dz * 1.2, 0.0, 1.0);
+
+    // Integrate along the moving slit: bounded samples.
+    let n = clamp(i32(mix(4.0, f32(u_steps()) * 0.25, u_detail())), 2, 40);
+    var acc = vec3(0.0);
+    for (var k = 0; k < 40; k = k + 1) {
+        if (k >= n) { break; }
+        let s = f32(k) / f32(n);
+        let v = z + travel - streak * s;
+        acc = acc + artwork(u, v, contrast, radial) * (1.0 - 0.6 * s);
+    }
+    acc = acc / f32(n) * 1.8;
+    // Depth fog toward the horizon.
+    let fog = exp(-z * (0.015 + 0.06 * (1.0 - u_density())));
+    var col = acc * fog;
+    col = col + palette(0.92) * horizon_glow * (0.25 + 0.9 * u_rms());
+    // Stereo balance tilts the field left/right.
+    col = col * (1.0 + 0.45 * u_asym() * clamp(p.x, -1.0, 1.0));
+    var o: FsOut;
+    o.color = vec4(finite3(col), 1.0);
+    return o;
+}
