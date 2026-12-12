@@ -315,6 +315,10 @@ impl Renderer {
             label: Some(scene.name()),
             source: wgpu::ShaderSource::Wgsl(source.into()),
         });
+        // The render pass carries a depth attachment when any pass of the
+        // engine uses depth, and then every pipeline must declare its format
+        // (passes that do not use it compare Always and do not write).
+        let any_depth = specs.iter().any(|s| s.depth_test || s.depth_write);
         let mut passes = Vec::new();
         for spec in specs {
             let vattrs: Vec<wgpu::VertexAttribute> = spec
@@ -342,7 +346,7 @@ impl Renderer {
                     attributes: &iattrs,
                 }));
             }
-            let depth_stencil = if spec.depth_test || spec.depth_write {
+            let depth_stencil = if any_depth {
                 Some(wgpu::DepthStencilState {
                     format: DEPTH_FORMAT,
                     depth_write_enabled: Some(spec.depth_write),

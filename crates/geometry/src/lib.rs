@@ -17,6 +17,7 @@ pub mod palette;
 pub mod periodic;
 pub mod polytopes;
 pub mod portals;
+pub mod quasi;
 pub mod spherical;
 pub mod topology;
 pub mod uniforms;
@@ -41,6 +42,7 @@ pub fn kernel(scene: SceneId) -> Option<&'static str> {
         SceneId::ImpossibleCathedral => include_str!("../shaders/portals.wgsl"),
         SceneId::ChaoticAttractor => include_str!("../shaders/attractor.wgsl"),
         SceneId::GyroidOcean => include_str!("../shaders/gyroid.wgsl"),
+        SceneId::Quasicrystal => include_str!("../shaders/quasicrystal.wgsl"),
         _ => return None,
     })
 }
