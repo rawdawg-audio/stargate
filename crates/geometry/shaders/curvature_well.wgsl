@@ -139,7 +139,9 @@ fn fs_main(in: VsFull) -> FsOut {
         col = sky(t.dir, t.side);
     }
     // A faint rim at the throat / horizon from the onset (an accent only).
-    col = col * (0.85 + 0.3 * u_onset());
+    col = col * (0.85 + 0.3 * u_onset() + 0.6 * u_pulse());
+    // Ripple: rings running outward through the lensed sky.
+    col = col * (1.0 + 0.3 * u_ripple() * sin(TAU * (4.0 * length(screen_uv(in.pos)) - 2.0 * u_flow()) - F.time.x * 3.0));
     out.color = vec4(finite3(col), 1.0);
     return out;
 }

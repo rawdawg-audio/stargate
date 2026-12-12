@@ -157,7 +157,9 @@ fn palette(t_in: f32) -> vec3<f32> {
 // pitch classes then the eight peak slots, sized by their weights.
 fn spec_bound(i: i32) -> f32 { return F.spec_bound[i / 4][i % 4]; }
 fn spec_coord(i: i32) -> f32 { return F.spec_coord[i / 4][i % 4]; }
-fn spectral_color(g: f32) -> vec3<f32> {
+// The palette coordinate of the spectral region at g (no lookup: callers
+// blend coordinates and look up once).
+fn spectral_coord(g: f32) -> f32 {
     let x = fract(g);
     var lo = 0.0;
     var idx = 19;
@@ -169,14 +171,18 @@ fn spectral_color(g: f32) -> vec3<f32> {
         lo = spec_bound(i);
     }
     let hi = spec_bound(idx);
-    // Soft region edges (0.012 of the axis): blend toward the nearer
-    // neighbour, half way at the boundary.
+    // Soft region edges (0.012 of the axis): toward the nearer neighbour's
+    // coordinate, half way at the boundary.
     let e = 0.012;
     let near_lo = x - lo < hi - x;
     let nb = clamp(select(idx + 1, idx - 1, near_lo), 0, 19);
     let d = select(hi - x, x - lo, near_lo);
     let k = select(0.0, 0.5 - 0.5 * clamp(d / e, 0.0, 1.0), nb != idx);
-    return mix(palette(spec_coord(idx)), palette(spec_coord(nb)), k);
+    return mix(spec_coord(idx), spec_coord(nb), k);
+}
+
+fn spectral_color(g: f32) -> vec3<f32> {
+    return palette(spectral_coord(g));
 }
 
 // The one colour mapping every engine uses for its main surfaces.
@@ -186,8 +192,8 @@ fn spectral_color(g: f32) -> vec3<f32> {
 // Geometry, Depth (1 − e^(−depth·falloff)), Flow (native scalar advected by
 // the integrated flow phase), Spectrum (pitch classes/peaks colour the
 // regions of g where music is present), Hybrid (half native, half
-// geometry, at least half spectral). Spectral Color blends the spectral
-// layer into any mapping by the spectrum's presence.
+// geometry, at least half spectral). Spectral Color moves the coordinate
+// toward the spectral layer in any mapping, by the spectrum's presence.
 fn color_at(t_native: f32, g: f32, depth: f32) -> vec3<f32> {
     let mode = i32(F.color1.z + 0.5);
     var t = t_native;
@@ -207,12 +213,12 @@ fn color_at(t_native: f32, g: f32, depth: f32) -> vec3<f32> {
         t = 0.5 * (clamp(t_native, 0.0, 1.0) + fract(g));
         k = max(k, 0.5);
     }
-    let base = palette_raw(t, shift);
+    // One lookup: the spectral layer moves the palette coordinate toward
+    // its region's coordinate (blending coordinates keeps the colours
+    // saturated; blending colours would grey them).
     let w = clamp(k * F.phases.y, 0.0, 1.0);
-    if (w <= 0.0) {
-        return base;
-    }
-    return mix(base, spectral_color(g), w);
+    let tc = clamp(select(t, fract(t), mode == 1 || mode == 4), 0.0, 1.0);
+    return palette_raw(mix(tc, spectral_coord(g), w), shift);
 }
 fn rot2(a: f32) -> mat2x2<f32> {
     let c = cos(a);

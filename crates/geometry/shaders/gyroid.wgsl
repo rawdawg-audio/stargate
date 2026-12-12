@@ -181,6 +181,8 @@ fn fs_main(in: VsFull) -> FsOut {
         col = col * (0.8 + 0.5 * u_rms() + 0.3 * u_onset());
     }
     col = col + palette(0.8) * graze * graze * 0.12 * (1.0 + 2.0 * u_pulse());
+    // Ripple: luminous rings expanding from the eye through the water.
+    col = col * (1.0 + 0.35 * u_ripple() * sin(dist * k * 1.5 - 4.0 * u_flow() - F.time.x * 3.0));
     // Depth fog toward the background gradient (not black), so the far
     // cells remain as a dim layer behind the near ones.
     col = mix(bg, col, exp(-dist * (0.025 + 0.03 / max(k, 0.05))));

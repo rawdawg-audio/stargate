@@ -93,12 +93,16 @@ fn r_bulb() -> Vec<Route> {
     ]
 }
 fn r_cathedral() -> Vec<Route> {
+    // Revised in 0.2: chord and note changes reshape the folds (sphere-fold
+    // radius, box-fold limit by register); dynamics light the gilded edges.
     vec![
-        Route::new(Source::Sub, Dest::Scale, 0.15, 3.0),
-        Route::new(Source::LowMid, Dest::Density, 0.30, 1.5),
-        Route::new(Source::Centroid, Dest::Warmth, 0.40, 2.5).bipolar(),
+        Route::new(Source::MusicalChange, Dest::Deformation, 0.35, 0.15),
+        Route::new(Source::Register, Dest::Symmetry, 0.3, 0.4).bipolar(),
+        Route::new(Source::Sub, Dest::Scale, 0.15, 0.6),
+        Route::new(Source::LowMid, Dest::Density, 0.30, 0.5),
+        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.5, 0.1),
+        Route::new(Source::Dynamics, Dest::Pulse, 0.8, 0.05).curve(Curve::Linear),
         Route::new(Source::Evolution, Dest::Travel, 0.25, 4.0),
-        Route::new(Source::Rms, Dest::Exposure, 0.20, 0.8),
         Route::new(Source::Balance, Dest::Asymmetry, 0.50, 1.5).bipolar(),
     ]
 }
@@ -151,12 +155,28 @@ fn r_klein() -> Vec<Route> {
     ]
 }
 fn r_stairway() -> Vec<Route> {
+    // Revised in 0.2: the endless climb surges with each new chord; the
+    // stained glass and the colonnade pulse answer the dynamics.
     vec![
         Route::new(Source::Evolution, Dest::Travel, 0.35, 3.0),
-        Route::new(Source::Bass, Dest::Deformation, 0.25, 2.0),
-        Route::new(Source::Centroid, Dest::Warmth, 0.35, 2.5).bipolar(),
-        Route::new(Source::Rms, Dest::Exposure, 0.20, 0.8),
-        Route::new(Source::LowMid, Dest::Density, 0.25, 1.5),
+        Route::new(Source::MusicalChange, Dest::Travel, 0.4, 0.05).curve(Curve::Linear),
+        Route::new(Source::Bass, Dest::Deformation, 0.25, 0.5),
+        Route::new(Source::Dynamics, Dest::Pulse, 0.8, 0.05).curve(Curve::Linear),
+        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.4, 0.15),
+        Route::new(Source::Rms, Dest::Exposure, 0.15, 0.3),
+        Route::new(Source::LowMid, Dest::Density, 0.25, 0.5),
+    ]
+}
+fn r_fifth() -> Vec<Route> {
+    vec![
+        Route::new(Source::MusicalChange, Dest::Travel, 0.5, 0.05).curve(Curve::Linear),
+        Route::new(Source::Dynamics, Dest::Pulse, 0.9, 0.05).curve(Curve::Linear),
+        Route::new(Source::HighAttack, Dest::Ripple, 0.35, 0.05).curve(Curve::Linear),
+        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.6, 0.1),
+        Route::new(Source::Register, Dest::ColorSpread, 0.4, 0.3).bipolar(),
+        Route::new(Source::Bass, Dest::Exposure, 0.12, 0.2),
+        Route::new(Source::LowMid, Dest::Density, 0.3, 0.4),
+        Route::new(Source::Evolution, Dest::Travel, 0.2, 3.0),
     ]
 }
 fn r_attractor() -> Vec<Route> {
@@ -172,7 +192,9 @@ fn r_attractor() -> Vec<Route> {
 fn r_ocean() -> Vec<Route> {
     vec![
         Route::new(Source::Rms, Dest::Exposure, 0.30, 0.6),
-        Route::new(Source::Balance, Dest::Asymmetry, 0.60, 1.5).bipolar(),
+        // Revised in 0.2: the stereo balance tilts the view (the gyroid has
+        // no left/right field; the release route did nothing here).
+        Route::new(Source::Balance, Dest::Rotation, 0.40, 1.5).bipolar(),
         Route::new(Source::Sub, Dest::Scale, 0.25, 2.0),
         Route::new(Source::LowMid, Dest::Density, 0.35, 1.0),
         Route::new(Source::Centroid, Dest::Warmth, 0.40, 2.0).bipolar(),
@@ -193,7 +215,9 @@ fn r_well() -> Vec<Route> {
         Route::new(Source::Sub, Dest::Scale, 0.25, 2.0),
         Route::new(Source::Centroid, Dest::Warmth, 0.40, 2.0).bipolar(),
         Route::new(Source::Rms, Dest::Exposure, 0.20, 0.8),
-        Route::new(Source::Balance, Dest::Asymmetry, 0.40, 2.0).bipolar(),
+        // Revised in 0.2: the release route to the left/right field did
+        // nothing in this engine; the balance tilts the view instead.
+        Route::new(Source::Balance, Dest::Rotation, 0.40, 2.0).bipolar(),
         Route::new(Source::HighMid, Dest::Density, 0.25, 1.0),
     ]
 }
@@ -238,7 +262,7 @@ fn r_consciousness() -> Vec<Route> {
 /// The factory presets, in display order: the sixteen of release 0.2.0
 /// (names kept; values revised where noted in the character) followed by
 /// the 0.2 additions.
-pub static FACTORY: [FactoryPreset; 17] = [
+pub static FACTORY: [FactoryPreset; 18] = [
     FactoryPreset {
         name: "Beyond the Infinite",
         scene: S::SlitGate,
@@ -267,8 +291,17 @@ pub static FACTORY: [FactoryPreset; 17] = [
         name: "Impossible Cathedral",
         scene: S::IfsCathedral,
         variant: 0,
-        character: "Arch-like mirrored chambers, slow FOV-safe drift",
-        set: &[(P::Palette, 6.0), (P::Motion, 0.2), (P::Travel, 0.12), (P::Detail, 55.0), (P::Density, 35.0)],
+        character: "Arch-like mirrored chambers, slow FOV-safe drift; chords reshape the folds and colour the stone (revised 0.2)",
+        set: &[
+            (P::Palette, 6.0),
+            (P::ResponseProfile, 2.0),
+            (P::SpectralColor, 40.0),
+            (P::Motion, 0.25),
+            (P::Travel, 0.15),
+            (P::Detail, 55.0),
+            (P::Density, 35.0),
+            (P::Bloom, 30.0),
+        ],
         routes: r_cathedral,
     },
     FactoryPreset {
@@ -315,8 +348,17 @@ pub static FACTORY: [FactoryPreset; 17] = [
         name: "Stairway to Nowhere",
         scene: S::ImpossibleCathedral,
         variant: 0,
-        character: "Portal loop, ascending apparent passages, minimal bloom",
-        set: &[(P::Palette, 4.0), (P::Travel, 0.25), (P::Bloom, 10.0), (P::Deformation, 50.0), (P::Detail, 70.0)],
+        character: "Endless portal climb in dark stone; stained glass takes the chords' colours, each change surges the climb (revised 0.2)",
+        set: &[
+            (P::PaletteExtension, 4.0),
+            (P::ResponseProfile, 2.0),
+            (P::SpectralColor, 65.0),
+            (P::Travel, 0.3),
+            (P::Bloom, 20.0),
+            (P::Deformation, 50.0),
+            (P::Detail, 70.0),
+            (P::Exposure, -0.3),
+        ],
         routes: r_stairway,
     },
     FactoryPreset {
@@ -331,8 +373,8 @@ pub static FACTORY: [FactoryPreset; 17] = [
         name: "Alien Ocean",
         scene: S::GyroidOcean,
         variant: 0,
-        character: "Gyroid labyrinth, RMS emission, spectral asymmetry",
-        set: &[(P::Palette, 7.0), (P::Travel, 0.15), (P::Density, 40.0), (P::Hue, 160.0)],
+        character: "Slow drifting gyroid labyrinth in deep green; the drone's chords tint the ribbons (Drone; revised 0.2)",
+        set: &[(P::Palette, 7.0), (P::ResponseProfile, 1.0), (P::SpectralColor, 25.0), (P::Travel, 0.15), (P::Density, 40.0), (P::Hue, 160.0)],
         routes: r_ocean,
     },
     FactoryPreset {
@@ -395,6 +437,25 @@ pub static FACTORY: [FactoryPreset; 17] = [
             (P::Feedback, 8.0),
         ],
         routes: r_consciousness,
+    },
+    FactoryPreset {
+        name: "Cathedral of the Fifth Dimension",
+        scene: S::ImpossibleCathedral,
+        variant: 2,
+        character: "Monumental halls rolled a quarter turn at every doorway; full-spectrum glass, pulses along the colonnades, chord changes surge the walk (Balanced)",
+        set: &[
+            (P::ResponseProfile, 2.0),
+            (P::PaletteExtension, 1.0),
+            (P::SpectralColor, 70.0),
+            (P::ColorCycle, 0.03),
+            (P::Travel, 0.45),
+            (P::Motion, 0.5),
+            (P::Symmetry, 40.0),
+            (P::Density, 30.0),
+            (P::Bloom, 35.0),
+            (P::Exposure, -0.1),
+        ],
+        routes: r_fifth,
     },
 ];
 

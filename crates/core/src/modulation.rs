@@ -299,8 +299,12 @@ impl Dest {
             // Rotation drives the w-plane rotation where there is one, and
             // the view's rotation plane everywhere else.
             Dest::Rotation => None,
-            // Only engines whose materials carry a local pulse.
+            // Only engines whose materials carry a local pulse, waves,
+            // left/right fields or disorder (no inert route, ADR 0005).
             Dest::Pulse => return scene.has_pulse(),
+            Dest::Ripple => return scene.has_ripple(),
+            Dest::Asymmetry => return scene.has_asymmetry(),
+            Dest::Complexity => return scene.has_complexity(),
             _ => None,
         };
         match control {

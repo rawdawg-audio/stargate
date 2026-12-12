@@ -12,6 +12,13 @@
 //! * Variant 1, "Two right turns": a U of three corridors with two right
 //!   turns, closed by a portal that rotates by 180°: the loop's holonomy is
 //!   a half turn, so you return to the start after turning right only twice.
+//! * Variant 2, "Monumental cross halls" (0.2): a nave of square section
+//!   (half size [`HALL_A`]) along +x, length [`HALL_L`]. Its end doorway — a
+//!   square [`HALL_DOOR`] centred on the axis, so invariant under the roll —
+//!   is glued to its start by a quarter roll about the axis: walking through
+//!   once turns gravity onto the next face (every face is a walkable floor
+//!   with its own architecture), and only four laps close the loop. The
+//!   camera's up-vector is transported with the pose ([`camera_frame`]).
 
 use crate::math::{add3, dot3, len3, scale3, sub3, V3};
 
@@ -21,6 +28,19 @@ pub const MAX_TRAVERSALS: u32 = 6;
 pub const S: f64 = 7.0;
 /// Half width of the walkways.
 pub const W: f64 = 1.6;
+/// Half size of the cross halls' square section, their length and the half
+/// size of their square doorway (variant 2).
+pub const HALL_A: f64 = 6.0;
+pub const HALL_L: f64 = 28.0;
+pub const HALL_DOOR: f64 = 5.0;
+/// Eye height above the walked face in the cross halls.
+pub const HALL_EYE: f64 = 1.7;
+
+/// The quarter roll about the hall axis (+x): y → z, z → −y.
+pub fn quarter_roll() -> Rigid {
+    Rigid { r: [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]], t: [0.0; 3] }
+}
+
 /// Rise per loop of the ascending variant: `rise(deformation)`.
 pub fn rise(deformation: f64) -> f64 {
     3.0 + 9.0 * deformation.clamp(0.0, 1.0)
@@ -127,6 +147,22 @@ pub const T0: f64 = W / (2.0 * S);
 
 /// The portals of a variant: the glued doorway and its reverse.
 pub fn portals(variant: usize, h: f64) -> Vec<Portal> {
+    if variant == 2 {
+        // The end doorway (plane x = L, heading +x) → the start (x = 0),
+        // rolled a quarter turn about the axis.
+        let to = Rigid { t: [-HALL_L, 0.0, 0.0], ..quarter_roll() };
+        let src =
+            Portal { center: [HALL_L, 0.0, 0.0], normal: [1.0, 0.0, 0.0], half_u: HALL_DOOR, half_v: HALL_DOOR, u: [0.0, 0.0, 1.0], to };
+        let dst = Portal {
+            center: [0.0, 0.0, 0.0],
+            normal: [-1.0, 0.0, 0.0],
+            half_u: HALL_DOOR,
+            half_v: HALL_DOOR,
+            u: [0.0, 0.0, 1.0],
+            to: to.inverse(),
+        };
+        return vec![src, dst];
+    }
     let (src, to) = if variant == 0 {
         // Top landing (height H, corner (−S, −S)) → start of flight 0
         // (height 0), across the plane x = −S + W heading +x.
@@ -192,13 +228,38 @@ pub fn transport_through(ps: &[Portal], mut p: V3, mut d: V3, dist: f64, step: f
     (p, d, crossed)
 }
 
-/// Number of sides of a variant's loop (its path parameter's period).
+/// Number of sides of a variant's loop (its path parameter's period). In
+/// the cross halls a "side" is one lap of the nave, and the camera's path
+/// closes after four (the roll's order).
 pub fn sides(variant: usize) -> f64 {
-    if variant == 0 {
-        4.0
-    } else {
-        3.0
+    match variant {
+        0 => 4.0,
+        1 => 3.0,
+        _ => 4.0,
     }
+}
+
+/// The camera's floor point, heading and up at path parameter `tau`. In
+/// variants 0 and 1 up is +y; in the cross halls lap `k = ⌊tau⌋` walks the
+/// face rolled k quarter turns, `HALL_EYE` above it on its centre line, and
+/// crossing the doorway maps the end of lap k onto the start of lap k + 1
+/// exactly (the portal's transform applied to the whole pose).
+pub fn camera_frame(variant: usize, h: f64, tau: f64) -> (V3, V3, V3) {
+    if variant != 2 {
+        let (p, d) = camera_path(variant, h, tau);
+        return (p, d, [0.0, 1.0, 0.0]);
+    }
+    let t = tau.rem_euclid(4.0);
+    let lap = (t.floor() as usize).min(3);
+    let x = HALL_L * (t - lap as f64);
+    let mut point = [x, -HALL_A, 0.0];
+    let mut up = [0.0, 1.0, 0.0];
+    let r = quarter_roll();
+    for _ in 0..lap {
+        point = r.point(point);
+        up = r.dir(up);
+    }
+    (point, [1.0, 0.0, 0.0], up)
 }
 
 const HEADINGS: [V3; 4] = [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [-1.0, 0.0, 0.0], [0.0, 0.0, -1.0]];
@@ -208,6 +269,10 @@ const HEADINGS: [V3; 4] = [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [-1.0, 0.0, 0.0], [
 /// heading turns smoothly through each corner; the height follows the
 /// stairs' ramp in variant 0.
 pub fn camera_path(variant: usize, h: f64, tau: f64) -> (V3, V3) {
+    if variant == 2 {
+        let (p, d, _) = camera_frame(variant, h, tau);
+        return (p, d);
+    }
     let t = tau.rem_euclid(sides(variant));
     let side = (t.floor() as usize).min(3);
     let f = t - side as f64;
@@ -261,4 +326,67 @@ pub fn stair_ramp(t: f64, h: f64) -> f64 {
     let side = t.floor();
     let f = ((t - side - T0) / (1.0 - 2.0 * T0)).clamp(0.0, 1.0);
     h * (side + f) / 4.0
+}
+
+/// CPU twin of the kernel's `hall_sdf` (variant 2): a lower bound of the
+/// distance from `p` to the cross halls' solid for column spacing
+/// `spacing` (the kernel's `extra[12].y`). Tests use it to prove the eye's
+/// clearance and to check the GPU's hits.
+pub fn hall_distance(p: V3, spacing: f64) -> f64 {
+    let (u, w, face) = hall_face(p);
+    let mut d = u;
+    let xin = (1.2 - p[0]).max(p[0] - (HALL_L - 1.2));
+    let sp = spacing * 1.6;
+    let cell = p[0] - sp * ((p[0] / sp).floor() + 0.5);
+    let mut dec: f64 = 1.0e3;
+    match face {
+        0 => {
+            let spring = 2.4;
+            let col = ((cell * cell + (w.abs() - 2.2).powi(2)).sqrt() - 0.25).max(u - spring);
+            let arch = (((w.abs() - 0.35).powi(2) + (u - spring).max(0.0).powi(2)).sqrt() - 1.85).abs() - 0.12;
+            let rib = arch.max(cell.abs() - 0.14).max(spring - 0.05 - u);
+            dec = col.min(rib);
+        }
+        2 => {
+            let bay = sp * 2.0;
+            let xb = p[0] - bay * (p[0] / bay).floor();
+            let k = (xb / bay * 6.0).floor();
+            let len = bay / 6.0;
+            for dk in -1..=1 {
+                let kk = (k + dk as f64).clamp(0.0, 5.0);
+                let hgt = 0.35 * (kk + 1.0);
+                let qx = xb - (kk + 0.5) * len;
+                let qy = u - 0.5 * hgt;
+                let (dx, dy) = (qx.abs() - 0.5 * len, qy.abs() - 0.5 * hgt);
+                let b = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt() + dx.max(dy).min(0.0);
+                dec = dec.min(b.max((w.abs() - 2.3).abs() - 0.75));
+            }
+        }
+        _ => {
+            dec = (cell.abs() - 0.15).max(w.abs() - 4.8).max(u - 0.45);
+        }
+    }
+    dec = dec.max(xin);
+    d = d.min(dec);
+    d = d.min((HALL_A - u - w.abs()) * std::f64::consts::FRAC_1_SQRT_2 + 0.35);
+    let door = HALL_DOOR - p[1].abs().max(p[2].abs());
+    let endw = ((p[0] - HALL_L + 0.2).abs() - 0.4).min((p[0] + 0.2).abs() - 0.4).max(door);
+    d.min(endw)
+}
+
+/// Face-local coordinates in the cross halls: height above the nearest
+/// face, position across it, face index (0: y = −A, 1: z = −A, 2: y = +A,
+/// 3: z = +A); the quarter roll maps face k's (u, w) onto face k + 1's.
+pub fn hall_face(p: V3) -> (f64, f64, usize) {
+    if p[1].abs() >= p[2].abs() {
+        if p[1] < 0.0 {
+            (p[1] + HALL_A, p[2], 0)
+        } else {
+            (HALL_A - p[1], -p[2], 2)
+        }
+    } else if p[2] < 0.0 {
+        (p[2] + HALL_A, -p[1], 1)
+    } else {
+        (HALL_A - p[2], p[1], 3)
+    }
 }

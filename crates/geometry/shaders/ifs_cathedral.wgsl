@@ -125,7 +125,7 @@ fn fs_main(in: VsFull) -> FsOut {
         col = stone * (0.08 + 0.9 * diff + 0.5 * lamp) * ao;
         // Gilded edges catch the high bands.
         let edge = pow(1.0 - lamp, 4.0);
-        col = col + palette(0.95) * edge * (0.15 + 1.2 * u_band(5)) * ao;
+        col = col + palette(0.95) * edge * (0.15 + 1.2 * u_band(5) + 1.6 * u_pulse()) * ao;
         col = col * (0.75 + 0.7 * u_rms());
     }
     col = fog_mix(col, select(t, t * 0.25, u_variant() == 1), 0.06 + 0.45 * F.extra[1].w);

@@ -197,11 +197,27 @@ impl SceneId {
         }
     }
 
+    /// Whether the engine draws the ripple destination (expanding waves).
+    pub fn has_ripple(self) -> bool {
+        !matches!(self, SceneId::IfsCathedral | SceneId::Hyperspace)
+    }
+
+    /// Whether the engine uses the left/right asymmetry destination.
+    pub fn has_asymmetry(self) -> bool {
+        matches!(self, SceneId::SlitGate | SceneId::JuliaAbyss | SceneId::IfsCathedral)
+    }
+
+    /// Whether the engine uses the complexity (disorder) destination.
+    pub fn has_complexity(self) -> bool {
+        matches!(self, SceneId::SlitGate | SceneId::JuliaAbyss)
+    }
+
     /// Whether the engine's materials carry the local pulse destination.
     pub fn has_pulse(self) -> bool {
         matches!(
             self,
             SceneId::ImpossibleCathedral
+                | SceneId::IfsCathedral
                 | SceneId::GyroidOcean
                 | SceneId::Quasicrystal
                 | SceneId::CurvatureWell

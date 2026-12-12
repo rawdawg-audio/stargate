@@ -113,7 +113,7 @@ fn walking_through_the_doorway_is_seamless_while_the_camera_jumps_by_the_holonom
     let Some(g) = common::gpu() else { return };
     let mut r = Renderer::new(g).unwrap();
     let (w, h) = (96u32, 54u32);
-    for variant in 0..2 {
+    for variant in 0..3 {
         let mut p = ParamValues::default();
         p.select_scene(SceneId::ImpossibleCathedral);
         p.set(ParamId::Variant, variant as f64);
@@ -178,8 +178,17 @@ fn walking_through_the_doorway_is_seamless_while_the_camera_jumps_by_the_holonom
         if variant == 0 {
             let hh = rise(0.2) as f32;
             assert!(((before[1] - after[1]) - hh).abs() < 0.15, "variant 0: fell {} (rise {hh})", before[1] - after[1]);
-        } else {
+        } else if variant == 1 {
             assert!(((before[2] - after[2]) - 2.0 * S as f32).abs() < 0.2, "variant 1: z {} → {}", before[2], after[2]);
+        } else {
+            // Cross halls: back to the start of the nave, rolled a quarter
+            // turn about its axis (y → z, z → −y).
+            let hl = sg_geometry::portals::HALL_L as f32;
+            assert!((before[0] - after[0] - hl).abs() < 0.2, "variant 2: x {} → {}", before[0], after[0]);
+            assert!(
+                (after[1] + before[2]).abs() < 0.05 && (after[2] - before[1]).abs() < 0.05,
+                "variant 2: not rolled: {before:?} → {after:?}"
+            );
         }
         // … while before it every ray looked through the door and after it
         // none does …

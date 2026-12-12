@@ -133,9 +133,12 @@ fn fs_main(in: VsFull) -> FsOut {
         let flow = 0.55 + 0.45 * sin(TAU * (h.along * 6.0 - F.time.x * 0.15 * (0.3 + u_ctrl_motion())));
         col = base * (0.2 + 0.9 * facing) * (0.6 + 0.8 * u_band(3)) * flow;
         col = col + palette(0.95) * pow(1.0 - facing, 3.0) * (0.3 + 1.2 * u_band(5));
+        col = col * (1.0 + 1.2 * u_pulse() * flow);
         // Each turn around the sphere dims the duplicate image.
         col = col * exp(-turns * (0.6 + 2.0 * F.extra[0].z)) * (0.8 + 0.6 * u_rms());
     }
+    // Ripple: waves along the great circles from the eye.
+    col = col * (1.0 + 0.3 * u_ripple() * sin(TAU * (s / max(u_curv_radius(), 0.1)) * 2.0 - F.time.x * 4.0));
     out.color = vec4(finite3(col), 1.0);
     return out;
 }

@@ -110,6 +110,9 @@ fn fs_tile(in: TOut) -> FsOut {
     let line = 1.0 - smoothstep(0.0, w, d_edge);
     col = col + palette(0.95) * line * (0.15 + 1.4 * F.extra[0].w) * (0.5 + u_band(5));
     col = col * (0.75 + 0.6 * u_rms() + 0.5 * star * u_onset());
+    col = col + palette(0.95) * line * 1.4 * u_pulse();
+    // Ripple: rings spreading across the tiling from the eye.
+    col = col * (1.0 + 0.3 * u_ripple() * sin(length(in.world - F.cam_pos.xyz) * 2.0 - F.time.x * 4.0));
     let dist = length(in.world - F.cam_pos.xyz);
     col = fog_mix(col, dist, 2.2 / max(F.extra[1].y, 1.0));
     out.color = vec4(finite3(col), 1.0);
