@@ -3,7 +3,7 @@
 // drawn as thin additive quads. Newer samples are brighter; faster segments
 // (longer between samples) are warmer.
 //
-// extra[0]: brightness gain, history length, active particles
+// extra[0]: brightness gain, history length, active particles, sampling phase
 
 struct VOut {
     @builtin(position) pos: vec4<f32>,
@@ -41,7 +41,10 @@ fn vs_trail(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32, @l
     // Particle identity (golden-ratio hue spread) and segment speed.
     let id = f32(ii / u32(max(F.extra[0].y, 1.0)));
     let speed = clamp(length(b.xyz - a.xyz) * 40.0, 0.0, 1.0);
-    let age = mix(a.w, b.w, c.x);
+    // Stored samples age with the sampling phase; the current point (age 0)
+    // does not. The oldest segment thus fades out continuously.
+    let shift = F.extra[0].w / max(F.extra[0].y, 1.0);
+    let age = mix(a.w + shift, select(b.w + shift, 0.0, b.w == 0.0), c.x);
     let hue = fract(0.15 + 0.35 * fract(id * 0.6180339) + 0.45 * speed + 0.1 * u_centroid());
     let fade = pow(clamp(1.0 - age, 0.0, 1.0), 1.5);
     let depth_dim = clamp(1.6 / cs.w, 0.35, 1.4);

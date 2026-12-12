@@ -79,6 +79,7 @@ fn fs_main(in: VsFull) -> FsOut {
     let ray = camera_ray(in.pos);
     let limit = min(i32(F.extra[1].y), MAX_STEPS);
     let eps = F.extra[1].z;
+    let cone = 0.5 * pixel_angle();
     var t = 0.0;
     var hit = false;
     var trap = 0.0;
@@ -87,7 +88,10 @@ fn fs_main(in: VsFull) -> FsOut {
         if (i >= limit) { break; }
         let d = de(ray.ro + ray.rd * t);
         steps = i;
-        if (abs(d.x) < eps * (1.0 + t)) {
+        // Hit within the analytic tolerance or half a pixel's cone, which-
+        // ever is larger: sub-pixel fractal detail is not resolved, so it
+        // cannot shimmer as the camera moves.
+        if (abs(d.x) < max(eps * (1.0 + t), cone * t)) {
             hit = true;
             trap = d.y;
             break;
@@ -103,7 +107,7 @@ fn fs_main(in: VsFull) -> FsOut {
     var col = F.palette[0].rgb * 0.5;
     if (hit) {
         let p = ray.ro + ray.rd * t;
-        let nrm = normal_at(p, max(eps * (1.0 + t) * 0.5, 1.0e-4));
+        let nrm = normal_at(p, max(max(eps * (1.0 + t) * 0.5, cone * t), 1.0e-4));
         // Light shafts from "windows": a key light and the camera's lamp.
         let key = normalize(vec3(0.3, 0.9, 0.2));
         let diff = max(dot(nrm, key), 0.0);
@@ -114,7 +118,9 @@ fn fs_main(in: VsFull) -> FsOut {
             ao = ao + (h - abs(de(p + nrm * h).x)) / f32(k);
         }
         ao = clamp(1.0 - 5.0 * ao, 0.0, 1.0);
-        let stone = palette(clamp(0.18 + 0.55 * fract(trap * 0.35 + 0.1 * u_centroid()), 0.0, 1.0));
+        // Smooth in the orbit trap (a fract() here made hard colour bands
+        // that aliased).
+        let stone = palette(0.18 + 0.55 * (0.5 + 0.5 * sin(TAU * (trap * 0.35 + 0.1 * u_centroid()))));
         col = stone * (0.08 + 0.9 * diff + 0.5 * lamp) * ao;
         // Gilded edges catch the high bands.
         let edge = pow(1.0 - lamp, 4.0);

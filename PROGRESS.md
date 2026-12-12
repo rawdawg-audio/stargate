@@ -14,7 +14,7 @@ Status words: **DONE** (implemented and verified by the command shown), **PARTIA
 | B — analysis, simulation, Slit Gate, headless renderer | DONE: calibrated analyzer, worker (saturation, stall/gap recovery, teardown), modulation matrix and simulation step responses, fixture synthesizer, `cargo xtask render` (WAV → PNG frames + `manifest.json`), still/visual-smoke/gpu-smoke tools | `sg02_worker` (4), `sg03_analyzer` (12), `sg04_modulation` (12), `sg10_offline` (3), `sg11_shaders` (3) |
 | C — Julia, Mandelbulb, Mandelbox/IFS | DONE (visual polish of the Mandelbox interior pending) | `sg05_fractals` (6), `sg05_probes` (4: GPU vs CPU) |
 | D — Hyperbolic H²×R, Spherical S³, Hyperspace | DONE (polytope framing/colour polish pending) | `sg06_curved` (10), `sg06_probes` (2), `sg07_hyperspace` (3) |
-| E — One-Sided, Impossible Cathedral, Attractor, Gyroid, Quasicrystal, Curvature Well | PARTIAL: One-Sided Universe and Impossible Cathedral done; four engines to go | `sg07_topology` (8), `sg07_probes` (2: rasterized seam orientation; doorway camera walk) |
+| E — One-Sided, Impossible Cathedral, Attractor, Gyroid, Quasicrystal, Curvature Well | DONE: all six engines, so all 13 exist | `sg07_topology` (8), `sg07_probes` (2), `sg08_attractors` (6), `sg08_fields` (5), `sg08_tilings` (8), `sg08_lensing` (5), `sg08_probes` (4), `sg09_reactivity` (1, all engines) |
 | F, G | NOT RUN | |
 
 ## Feasibility gate (TDD §11.1)
@@ -33,7 +33,10 @@ See `docs/verification/acceptance.md`. Owner decisions: vendor `leo-aa88` and CL
 
 ## Next action
 
-Slice E: Chaotic Attractor, Gyroid Ocean, Quasicrystal, Curvature Well with their SG-08 tests; then
-`cargo xtask visual-smoke --all-scenes` (SG-09) and Slice F (presets UI, presentation window, state with the editor).
+Slice F: presets library and import/export, the presentation window, state and gestures with the editor in both
+formats, GPU loss/missing (SG-11), soak. Then Slice G (mutation script, bench, packaging, CI/release workflows, docs).
+
+Visual review list (needs a person; measured where possible): Mandelbox interior sparkle (regional 1.5/255 per frame),
+polytope size and colour, Slit Gate moiré near the horizon, palettes per preset.
 
 Known: headless rendering on the WSL Intel GL adapter is slow (10 s of 1280×720 in ~3m42s); optimisation pending.

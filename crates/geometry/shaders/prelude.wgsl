@@ -166,6 +166,14 @@ fn camera_ray(frag: vec4<f32>) -> Ray {
     return r;
 }
 
+// Angular size of one pixel of the pinhole camera (radians): the width of
+// a pixel's cone at distance t is t times this. Kernels stop resolving
+// detail finer than that (cone level of detail), which is what keeps fine
+// structure from shimmering as the camera moves.
+fn pixel_angle() -> f32 {
+    return 2.0 / (F.resolution.y * 1.6 * max(u_zoom(), 0.05));
+}
+
 // Probe mode (tests only): kernels write raw geometric quantities instead
 // of colour, so GPU results can be compared with the CPU reference.
 fn probe_on() -> bool {

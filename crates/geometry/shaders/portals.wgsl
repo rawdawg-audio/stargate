@@ -30,42 +30,64 @@ fn sd_box(q: vec3<f32>, b: vec3<f32>) -> f32 {
     return length(max(d, vec3(0.0))) + min(max(d.x, max(d.y, d.z)), 0.0);
 }
 
-// Path parameter of the ring position nearest to p (sides by dominant
-// axis; corners where both coordinates are past the walkway's inner edge).
-fn loop_t(p: vec3<f32>) -> f32 {
-    if (abs(p.x) > S - W && abs(p.z) > S - W) {
-        if (p.x > 0.0 && p.z < 0.0) { return 1.0; }
-        if (p.x > 0.0) { return 2.0; }
-        if (p.z > 0.0) { return 3.0; }
-        return 0.0;
-    }
-    if (abs(p.z) >= abs(p.x)) {
-        if (p.z < 0.0) { return (p.x + S) / (2.0 * S); }
-        return 2.0 + (S - p.x) / (2.0 * S);
-    }
-    if (p.x > 0.0) { return 1.0 + (p.z + S) / (2.0 * S); }
-    return 3.0 + (S - p.z) / (2.0 * S);
-}
-
 // Floor height: landings at corner k at H k/4 (corner (−S,−S) is the top
 // landing at H), `steps()` steps per flight; each flight's first tread is
 // flush with the landing before it, its last one riser below the next.
 fn rise() -> f32 { return F.extra[13].x; }
 fn steps() -> f32 { return F.extra[12].x; }
 
+// The ring side of p (dominant axis) and the coordinate along it from the
+// flight's start, in the walking direction (negative: the landing before,
+// beyond the flight's length: the landing after).
+fn side_s(p: vec3<f32>) -> vec2<f32> {
+    if (abs(p.z) >= abs(p.x)) {
+        if (p.z < 0.0) { return vec2(0.0, p.x + S - W); }
+        return vec2(2.0, (S - W) - p.x);
+    }
+    if (p.x > 0.0) { return vec2(1.0, p.z + S - W); }
+    return vec2(3.0, (S - W) - p.z);
+}
+
+// Height of step k of flight j (k < 0: the landing before, k ≥ n: after).
+fn step_height(j: f32, k: f32) -> f32 {
+    let H = rise();
+    let n = steps();
+    if (k < 0.0) { return select(H * j / 4.0, H, j == 0.0); }
+    if (k >= n) { return H * (j + 1.0) / 4.0; }
+    return H * (j + k / n) / 4.0;
+}
+
+fn tread() -> f32 { return (2.0 * S - 2.0 * W) / steps(); }
+
 fn floor_h(p: vec3<f32>) -> f32 {
     if (u_variant() != 0) { return 0.0; }
-    let H = rise();
-    if (abs(p.x) > S - W && abs(p.z) > S - W) {
-        let k = loop_t(p);
-        return select(H * k / 4.0, H, k == 0.0);
-    }
-    let t = loop_t(p);
-    let side = floor(t);
-    let f = clamp((t - side - T0) / (1.0 - 2.0 * T0), 0.0, 1.0);
+    let js = side_s(p);
+    return step_height(js.x, clamp(floor(js.y / tread()), -1.0, steps()));
+}
+
+// Exact distance (in the side's vertical plane) to the solid under the
+// stairs: the union of the step boxes around p (a scaled height field is
+// no distance across a riser, and overstepped into the steps).
+fn stairs_dist(p: vec3<f32>) -> f32 {
+    if (u_variant() != 0) { return p.y; }
+    let js = side_s(p);
     let n = steps();
-    let k = min(floor(f * n), n - 1.0);
-    return H * (side + k / n) / 4.0;
+    let l = tread();
+    let k = floor(js.y / l);
+    var d = 1.0e9;
+    for (var dk = -1; dk <= 1; dk = dk + 1) {
+        let kk = clamp(k + f32(dk), -1.0, n);
+        var a = kk * l;
+        var b = (kk + 1.0) * l;
+        if (kk < 0.0) { a = -1.0e4; b = 0.0; }
+        if (kk >= n) { a = n * l; b = 1.0e4; }
+        let dy = p.y - step_height(js.x, kk);
+        let dx = max(a - js.y, js.y - b);
+        var e = dy;
+        if (dx > 0.0) { e = select(dx, length(vec2(dx, dy)), dy > 0.0); }
+        d = min(d, e);
+    }
+    return d;
 }
 
 struct Sd {
@@ -77,9 +99,9 @@ fn sdf(p: vec3<f32>) -> Sd {
     let m = max(abs(p.x), abs(p.z));
     let fh = floor_h(p);
     var o: Sd;
-    // Walkway: solid below the floor, between the courtyard edge and the
+    // Walkway: solid below the stairs, between the courtyard edge and the
     // outer wall; the courtyard is an open abyss.
-    o.d = max((S - W - 0.3) - m, 0.5 * (p.y - fh));
+    o.d = max((S - W - 0.3) - m, stairs_dist(p));
     o.mat = 0.0;
     // Outer wall.
     let outer = max((S + W) - m, p.y - (fh + WALL));
@@ -249,11 +271,13 @@ fn fs_main(in: VsFull) -> FsOut {
         col = base * (amb + 0.9 * diff) * ao * (0.7 + 0.6 * u_band(2));
         // Step nosings glow with the high bands: a thin band on each tread
         // at its front edge (in world units along the flight).
-        if (u_variant() == 0 && sd.mat == 0.0 && n.y > 0.9) {
-            let tt = loop_t(p);
-            let along = clamp((tt - floor(tt) - T0) / (1.0 - 2.0 * T0), 0.0, 1.0) * steps();
-            let edge = (1.0 - fract(along)) * (2.0 * S - 2.0 * W) / steps();
-            let nose = 1.0 - smoothstep(0.02, 0.09, edge);
+        let js = side_s(p);
+        if (u_variant() == 0 && sd.mat == 0.0 && n.y > 0.9 && js.y > 0.0 && js.y < 2.0 * S - 2.0 * W) {
+            let edge = (1.0 - fract(js.y / tread())) * tread();
+            // Widened by the pixel footprint and faded once thinner than a
+            // pixel, so the lines do not shimmer in the distance.
+            let foot = t * pixel_angle();
+            let nose = (1.0 - smoothstep(0.02, 0.09 + 1.5 * foot, edge)) * clamp(0.07 / max(foot, 1.0e-4), 0.0, 1.0);
             col = col + palette(0.95) * nose * (0.15 + 0.9 * u_band(5));
         }
         // Doorway frames pulse with onsets.

@@ -69,8 +69,9 @@ pub struct Attractor {
     active: usize,
     /// System time not yet integrated (fixed step accumulator).
     pending: f64,
-    /// Steps since the last history sample.
+    /// Steps since the last history sample, and the sampling interval.
     since_sample: usize,
+    every: usize,
     resets: u64,
     centre: V3,
     radius: f64,
@@ -119,6 +120,7 @@ impl Attractor {
             active: 0,
             pending: 0.0,
             since_sample: 0,
+            every: 1,
             resets: 0,
             centre,
             radius,
@@ -291,6 +293,7 @@ impl Engine for Attractor {
         // Trail persistence: the ring spans 0.04 … 0.5 of a turn.
         let span = (0.04 + 0.46 * c.density.clamp(0.0, 1.0)) * s.turn_time();
         let every = ((span / HISTORY as f64 / h).round() as usize).max(1);
+        self.every = every;
         if steps > 0 {
             self.integrate(p, steps, every);
         }
@@ -312,7 +315,11 @@ impl Engine for Attractor {
         // Brightness per segment falls with the particle count (additive
         // blending: the sum grows with it).
         let gain = 45.0 * (self.active.max(1) as f64).powf(-0.85);
-        u.extra[0] = [gain as f32, HISTORY as f32, self.active as f32, 0.0];
+        // Phase within the sampling interval: the trail ages continuously
+        // (the oldest segment fades out as the next sample approaches), so
+        // the total brightness does not pulse at the sampling rate.
+        let phase = (self.since_sample as f64 / self.every.max(1) as f64).clamp(0.0, 1.0);
+        u.extra[0] = [gain as f32, HISTORY as f32, self.active as f32, phase as f32];
     }
 
     fn passes(&self) -> &'static [PassSpec] {
