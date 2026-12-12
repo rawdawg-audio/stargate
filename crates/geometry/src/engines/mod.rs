@@ -15,9 +15,11 @@ use sg_core::state::Quality;
 
 pub mod bulb;
 pub mod cathedral;
+pub mod cathedral_portals;
 pub mod hyperbolic;
 pub mod hyperspace;
 pub mod julia;
+pub mod one_sided;
 pub mod slit_gate;
 pub mod spherical;
 
@@ -153,6 +155,8 @@ pub fn create(scene: SceneId, variant: usize, seed: u32) -> Option<Box<dyn Engin
         SceneId::HyperbolicLabyrinth => Box::new(hyperbolic::Hyperbolic::new(variant, seed)),
         SceneId::SphericalContinuum => Box::new(spherical::Spherical::new(variant, seed)),
         SceneId::Hyperspace => Box::new(hyperspace::Hyperspace::new(variant, seed)),
+        SceneId::OneSidedUniverse => Box::new(one_sided::OneSided::new(variant, seed)),
+        SceneId::ImpossibleCathedral => Box::new(cathedral_portals::ImpossibleCathedral::new(variant, seed)),
         _ => return None,
     })
 }

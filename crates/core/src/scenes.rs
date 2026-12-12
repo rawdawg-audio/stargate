@@ -144,6 +144,9 @@ impl SceneId {
             // The Poincaré overview shows the hyperbolic plane only: no
             // height axis to scale.
             (SceneId::HyperbolicLabyrinth, SceneControl::Scale) => base && variant != 3,
+            // Only the ascending loop has stairs and a rise; two right
+            // turns is flat.
+            (SceneId::ImpossibleCathedral, SceneControl::Deformation | SceneControl::Detail) => base && variant == 0,
             _ => base,
         }
     }
@@ -304,11 +307,11 @@ pub static SCENES: [SceneInfo; SCENE_COUNT] = [
         name: "Impossible Cathedral",
         class: "non-physical architecture",
         fidelity: Fidelity::NonPhysical,
-        truth: "A bounded portal graph: rays cross at most 6 portals, each a rigid transform; the closed loop composes to a non-identity rise. Not an embedding of impossible stairs.",
-        variants: &["Ascending loop", "Four right turns"],
+        truth: "A bounded portal graph: rays cross at most 6 portals, each a rigid transform; the closed loop composes to a non-identity isometry (a rise, or a half turn). Not an embedding of impossible stairs.",
+        variants: &["Ascending loop", "Two right turns"],
         controls: [
             Some("Room size"),
-            Some("Portal traversal depth (≤ 6)"),
+            Some("Steps per flight (ascending loop)"),
             NA,
             Some("Column rhythm"),
             Some("Rise per loop (the contradiction)"),

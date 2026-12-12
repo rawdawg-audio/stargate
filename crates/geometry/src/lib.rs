@@ -14,7 +14,9 @@ pub mod hyperbolic;
 pub mod math;
 pub mod palette;
 pub mod polytopes;
+pub mod portals;
 pub mod spherical;
+pub mod topology;
 pub mod uniforms;
 
 use sg_core::scenes::SceneId;
@@ -33,6 +35,8 @@ pub fn kernel(scene: SceneId) -> Option<&'static str> {
         SceneId::HyperbolicLabyrinth => include_str!("../shaders/hyperbolic.wgsl"),
         SceneId::SphericalContinuum => include_str!("../shaders/spherical.wgsl"),
         SceneId::Hyperspace => include_str!("../shaders/hyperspace.wgsl"),
+        SceneId::OneSidedUniverse => include_str!("../shaders/one_sided.wgsl"),
+        SceneId::ImpossibleCathedral => include_str!("../shaders/portals.wgsl"),
         _ => return None,
     })
 }
