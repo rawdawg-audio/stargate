@@ -169,6 +169,18 @@ pub fn create(scene: SceneId, variant: usize, seed: u32) -> Option<Box<dyn Engin
     })
 }
 
+/// Direction of an audio surge of the travel: along the travel's sign, and
+/// none at Travel 0 (a stopped camera stays stopped).
+pub fn travel_sign(travel: f64) -> f64 {
+    if travel > 1e-9 {
+        1.0
+    } else if travel < -1e-9 {
+        -1.0
+    } else {
+        0.0
+    }
+}
+
 /// A look-at camera: returns the eye and the frame (right, up, forward) as
 /// the columns of a 4×4 matrix for `FrameUniforms::cam`.
 pub fn look_at(eye: V3, target: V3, roll: f64) -> (V3, M4) {

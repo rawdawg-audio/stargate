@@ -167,6 +167,20 @@ fn r_stairway() -> Vec<Route> {
         Route::new(Source::LowMid, Dest::Density, 0.25, 0.5),
     ]
 }
+fn r_crystal() -> Vec<Route> {
+    vec![
+        // Chord changes raise districts and surge the glide; dynamics pulse
+        // the edges; the spectrum moves the colour waves.
+        Route::new(Source::MusicalChange, Dest::Deformation, 0.25, 0.1).curve(Curve::Linear),
+        Route::new(Source::MusicalChange, Dest::Travel, 0.4, 0.05).curve(Curve::Linear),
+        Route::new(Source::Dynamics, Dest::Pulse, 0.9, 0.05).curve(Curve::Linear),
+        Route::new(Source::HighAttack, Dest::Ripple, 0.3, 0.05).curve(Curve::Linear),
+        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.5, 0.1),
+        Route::new(Source::Register, Dest::ColorSpread, 0.4, 0.3).bipolar(),
+        Route::new(Source::Bass, Dest::Density, 0.3, 0.2),
+        Route::new(Source::Evolution, Dest::Travel, 0.2, 3.0),
+    ]
+}
 fn r_fifth() -> Vec<Route> {
     vec![
         Route::new(Source::MusicalChange, Dest::Travel, 0.5, 0.05).curve(Curve::Linear),
@@ -262,7 +276,7 @@ fn r_consciousness() -> Vec<Route> {
 /// The factory presets, in display order: the sixteen of release 0.2.0
 /// (names kept; values revised where noted in the character) followed by
 /// the 0.2 additions.
-pub static FACTORY: [FactoryPreset; 18] = [
+pub static FACTORY: [FactoryPreset; 19] = [
     FactoryPreset {
         name: "Beyond the Infinite",
         scene: S::SlitGate,
@@ -381,8 +395,8 @@ pub static FACTORY: [FactoryPreset; 18] = [
         name: "The Geometry of Silence",
         scene: S::Quasicrystal,
         variant: 0,
-        character: "Penrose rhombs, minimal motion, soft centroid tint",
-        set: &[(P::Palette, 4.0), (P::Motion, 0.08), (P::Travel, 0.03), (P::Bloom, 15.0), (P::Exposure, -0.8)],
+        character: "Penrose rhombs, minimal motion, soft centroid tint (Drone; deliberately calm)",
+        set: &[(P::Palette, 4.0), (P::ResponseProfile, 1.0), (P::Motion, 0.08), (P::Travel, 0.03), (P::Bloom, 15.0), (P::Exposure, -0.8)],
         routes: r_silence,
     },
     FactoryPreset {
@@ -456,6 +470,26 @@ pub static FACTORY: [FactoryPreset; 18] = [
             (P::Exposure, -0.1),
         ],
         routes: r_fifth,
+    },
+    FactoryPreset {
+        name: "Crystalline Apocalypse",
+        scene: S::Quasicrystal,
+        variant: 0,
+        character: "Penrose crystal city gliding from rooftops to the aperiodic overview; chords redistribute the towers, colour waves sweep each orientation (Balanced)",
+        set: &[
+            (P::ResponseProfile, 2.0),
+            (P::PaletteExtension, 7.0),
+            (P::SpectralColor, 50.0),
+            (P::Deformation, 85.0),
+            (P::Symmetry, 60.0),
+            (P::Density, 55.0),
+            (P::Travel, 0.4),
+            (P::Motion, 0.5),
+            (P::Detail, 60.0),
+            (P::Bloom, 35.0),
+            (P::Exposure, -0.2),
+        ],
+        routes: r_crystal,
     },
 ];
 

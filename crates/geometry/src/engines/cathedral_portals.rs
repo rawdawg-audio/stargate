@@ -66,7 +66,7 @@ impl Engine for ImpossibleCathedral {
         // lap of the cross halls is 28). Audio energy surges the walk in
         // its own direction.
         let per_unit = if self.variant == 2 { 0.05 } else { 0.1 };
-        let surge = 1.5 * vs.audio_speed * if c.travel < 0.0 { -1.0 } else { 1.0 };
+        let surge = 1.5 * vs.audio_speed * super::travel_sign(c.travel);
         self.tau = (self.tau + vs.dt * per_unit * (c.travel + surge)).rem_euclid(sides(self.variant));
         self.bob = (self.bob + vs.dt * 1.7 * c.travel.abs()).rem_euclid(std::f64::consts::TAU);
         self.glance = (self.glance + vs.dt * (0.04 + 0.12 * c.motion)).rem_euclid(std::f64::consts::TAU);

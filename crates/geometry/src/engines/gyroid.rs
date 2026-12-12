@@ -143,7 +143,7 @@ impl Engine for GyroidOcean {
         let c = &vs.controls;
         // Audio energy surges the travel in its own direction (zero at
         // master 0: `audio_speed` already carries it).
-        let surge = 2.0 * vs.audio_speed * if c.travel < 0.0 { -1.0 } else { 1.0 };
+        let surge = 2.0 * vs.audio_speed * super::travel_sign(c.travel);
         self.s = (self.s + vs.dt * (1.1 * c.travel + surge)).rem_euclid(line_period(self.field));
         self.phase = (self.phase + vs.dt * (0.15 + 0.6 * c.deformation)).rem_euclid(TAU);
         self.sway = (self.sway + vs.dt * (0.05 + 0.15 * c.motion)).rem_euclid(TAU);

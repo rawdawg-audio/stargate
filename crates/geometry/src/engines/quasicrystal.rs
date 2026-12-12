@@ -5,9 +5,21 @@
 //! has moved. Tiles are raised as prisms; vertices with full rotational
 //! symmetry (Penrose suns: five thick rhombs; Ammann–Beenker stars: eight
 //! rhombs) can be emphasised.
+//!
+//! 0.2 ("Crystalline Apocalypse"): every tile is still one real tile; it
+//! rises as a tower with a tapered crystal cap over its rhomb's centre (the
+//! internal diagonal stays an unlit fold). Heights come from the tiling's
+//! own structure — the Penrose ancestors two and four substitutions up
+//! (exact tiles of the inflated tilings: districts), the depth of an
+//! Ammann–Beenker tile in its acceptance window — and from the music: the
+//! pitch classes are dealt over the tiles' orientation classes, so an
+//! equal-loudness chord change redistributes the towers; colour waves run
+//! along each orientation with the flow. Heights are computed per frame in
+//! the vertex shader from these fixed attributes (no rebuild per audio
+//! frame) and are capped below the camera's lowest glide altitude.
 
 use super::{look_at, set_camera, AttrFormat, Blend, DrawData, Engine, PassSpec, QualityLimits, SeedRng, Topology, FULLSCREEN};
-use crate::quasi::{self, ammann_beenker, par, penrose, star_centres, Robinson, P2, PHI};
+use crate::quasi::{self, ammann_beenker, par, star_centres, Robinson, P2, PHI};
 use crate::uniforms::FrameUniforms;
 use sg_core::scenes::SceneId;
 use sg_core::sim::VisualState;
@@ -15,7 +27,15 @@ use sg_core::state::Quality;
 use std::collections::HashMap;
 use std::f64::consts::TAU;
 
-const TILE_ATTRS: [(AttrFormat, u64, u32); 2] = [(AttrFormat::F32x4, 0, 0), (AttrFormat::F32x4, 16, 1)];
+const TILE_ATTRS: [(AttrFormat, u64, u32); 3] = [(AttrFormat::F32x4, 0, 0), (AttrFormat::F32x4, 16, 1), (AttrFormat::F32x4, 32, 2)];
+/// Floats per tile triangle: A, B | C, kind, star | orientation class,
+/// district (φ²), district (φ⁴) or window depth, 0.
+pub const INSTANCE_FLOATS: usize = 12;
+/// Tallest tower (edges) and the camera's lowest glide altitude (edges):
+/// the camera never enters a tower.
+pub const MAX_TOWER_EDGES: f64 = 4.5;
+pub const MIN_GLIDE_EDGES: f64 = 5.4;
+pub const MAX_GLIDE_EDGES: f64 = 22.0;
 
 pub const PASSES: [PassSpec; 2] = [
     PassSpec { fs_entry: "fs_sky", ..FULLSCREEN },
@@ -29,10 +49,10 @@ pub const PASSES: [PassSpec; 2] = [
         slot: Some(0),
         vertex_stride: 0,
         vertex_attrs: &[],
-        instance_stride: 32,
+        instance_stride: 48,
         instance_attrs: &TILE_ATTRS,
-        // Top triangle, then the side walls under its two tile edges.
-        vertices_per_instance: 15,
+        // Two cap faces over the tile edges, then the side walls under them.
+        vertices_per_instance: 18,
     },
 ];
 
@@ -70,14 +90,55 @@ pub struct Patch {
     /// square / 3 rhomb (Ammann–Beenker). Edges AB and AC are tile edges.
     pub tris: Vec<(u8, P2, P2, P2)>,
     pub stars: Vec<P2>,
+    /// Per triangle: two structural scalars 0…1 (Penrose: its φ² and φ⁴
+    /// districts; Ammann–Beenker: its window depth, twice).
+    pub hier: Vec<(f64, f64)>,
+}
+
+/// Orientation class of a tile half: the direction from A to the rhomb's
+/// centre (both halves of a rhomb agree, modulo π), in `n` classes.
+pub fn orientation_class(a: P2, b: P2, c: P2, n: usize) -> usize {
+    let m = [(b[0] + c[0]) / 2.0 - a[0], (b[1] + c[1]) / 2.0 - a[1]];
+    let ang = m[1].atan2(m[0]).rem_euclid(std::f64::consts::PI);
+    ((ang / (std::f64::consts::PI / n as f64)).round() as usize) % n
 }
 
 pub fn penrose_patch(edge: f64, centre: P2, radius: f64) -> Option<Patch> {
-    let tris = penrose(edge, centre, radius, MAX_TRIANGLES)?;
+    let tagged = quasi::penrose_hierarchy(edge, centre, radius, MAX_TRIANGLES)?;
+    let tris: Vec<Robinson> = tagged.iter().map(|t| t.0).collect();
     // Suns: five thick rhombs meet with their 72° corners (B, C of the
     // thick halves): ten triangle corners at one vertex.
     let stars = star_centres(tris.iter().filter(|t| t.kind == 1).flat_map(|t| [t.b, t.c]), 10, edge * 1e-3);
-    Some(Patch { tris: tris.iter().map(|t: &Robinson| (t.kind, t.a, t.b, t.c)).collect(), stars })
+    // A rhomb's two halves can descend from different ancestors: the
+    // rhomb takes the districts of one of them (the same choice wherever
+    // the patch is generated), so no colour or height seam ever marks its
+    // internal diagonal.
+    let q = edge * 1e-3;
+    let diag = |t: &Robinson| {
+        let k = |p: P2| ((p[0] / q).round() as i64, (p[1] / q).round() as i64);
+        let (b, c) = (k(t.b), k(t.c));
+        if b < c {
+            (b, c)
+        } else {
+            (c, b)
+        }
+    };
+    let mut rhomb: HashMap<((i64, i64), (i64, i64)), (u64, u64)> = HashMap::new();
+    for (t, id2, id4) in &tagged {
+        let e = rhomb.entry(diag(t)).or_insert((*id2, *id4));
+        *e = (e.0.min(*id2), e.1.min(*id4));
+    }
+    Some(Patch {
+        tris: tris.iter().map(|t: &Robinson| (t.kind, t.a, t.b, t.c)).collect(),
+        stars,
+        hier: tagged
+            .iter()
+            .map(|t| {
+                let (a, b) = rhomb[&diag(&t.0)];
+                (quasi::unit_hash(a), quasi::unit_hash(b))
+            })
+            .collect(),
+    })
 }
 
 pub fn ab_patch(edge: f64, centre: P2, radius: f64, gamma: P2) -> Option<Patch> {
@@ -85,8 +146,11 @@ pub fn ab_patch(edge: f64, centre: P2, radius: f64, gamma: P2) -> Option<Patch> 
     let (_, tiles) = ammann_beenker(c, radius / edge, gamma, MAX_VERTICES)?;
     let w = |p: P2| [p[0] * edge, p[1] * edge];
     let mut tris = Vec::with_capacity(tiles.len() * 2);
+    let mut hier = Vec::with_capacity(tiles.len() * 2);
     let mut acute = Vec::new();
     for t in &tiles {
+        let depth = quasi::window_depth(t, gamma);
+        hier.extend([(depth, depth), (depth, depth)]);
         let [n, a, b, cc] = t.corners().map(|z| w(par(z)));
         let kind = if t.is_square() { 2 } else { 3 };
         tris.push((kind, n, a, cc));
@@ -101,7 +165,7 @@ pub fn ab_patch(edge: f64, centre: P2, radius: f64, gamma: P2) -> Option<Patch> 
         }
     }
     let stars = star_centres(acute.into_iter(), 8, edge * 1e-3);
-    Some(Patch { tris, stars })
+    Some(Patch { tris, stars, hier })
 }
 
 #[derive(Clone, Debug)]
@@ -117,6 +181,8 @@ pub struct Quasicrystal {
     version: u64,
     patch_tris: usize,
     patch_stars: usize,
+    /// Glide phase: low over the rooftops ↔ high above the order.
+    alt: f64,
 }
 
 impl Quasicrystal {
@@ -136,7 +202,14 @@ impl Quasicrystal {
             version: 0,
             patch_tris: 0,
             patch_stars: 0,
+            alt: rng.range(0.0, TAU),
         }
+    }
+
+    /// Camera altitude above the ground (edges) for the glide phase.
+    pub fn altitude_edges(&self) -> f64 {
+        let s = 0.5 - 0.5 * self.alt.cos();
+        MIN_GLIDE_EDGES + (MAX_GLIDE_EDGES - MIN_GLIDE_EDGES) * s * s
     }
 
     pub fn patch_size(&self) -> (usize, usize) {
@@ -161,8 +234,9 @@ impl Quasicrystal {
             grid.entry(((s[0] / cell).floor() as i64, (s[1] / cell).floor() as i64)).or_default().push(*s);
         }
         let o = self.origin;
-        let mut inst = Vec::with_capacity(patch.tris.len() * 8);
-        for &(kind, a, b, c) in &patch.tris {
+        let classes = if self.variant == 0 { 5 } else { 8 };
+        let mut inst = Vec::with_capacity(patch.tris.len() * INSTANCE_FLOATS);
+        for (ti, &(kind, a, b, c)) in patch.tris.iter().enumerate() {
             // Measured from the rhomb's centre (the midpoint of the shared
             // diagonal BC), so both halves of a tile get the same height.
             let m = [(b[0] + c[0]) / 2.0, (b[1] + c[1]) / 2.0];
@@ -178,7 +252,9 @@ impl Quasicrystal {
             let star = (-(best / (2.2 * edge)).powi(2)).exp();
             let f = |p: P2| [(p[0] - o[0]) as f32, (p[1] - o[1]) as f32];
             let (fa, fb, fc) = (f(a), f(b), f(c));
-            inst.extend([fa[0], fa[1], fb[0], fb[1], fc[0], fc[1], kind as f32, star as f32]);
+            let (h2, h4) = patch.hier.get(ti).copied().unwrap_or((0.0, 0.0));
+            let cls = orientation_class(a, b, c, classes);
+            inst.extend([fa[0], fa[1], fb[0], fb[1], fc[0], fc[1], kind as f32, star as f32, cls as f32, h2 as f32, h4 as f32, 0.0]);
         }
         self.version += 1;
         self.data = DrawData { instances: inst, version: self.version, ..DrawData::default() };
@@ -206,7 +282,11 @@ impl Engine for Quasicrystal {
                 self.heading = (-self.pos[1]).atan2(-self.pos[0]);
             }
         }
-        let v = 1.4 * edge * c.travel;
+        // Faster over the city when high (constant apparent speed), surged
+        // by audio energy.
+        let alt = self.altitude_edges();
+        let v = (1.4 + 0.08 * alt) * edge * (c.travel + 1.2 * vs.audio_speed * super::travel_sign(c.travel));
+        self.alt = (self.alt + vs.dt * (0.03 + 0.08 * c.motion)).rem_euclid(TAU);
         self.pos = [self.pos[0] + vs.dt * v * self.heading.cos(), self.pos[1] + vs.dt * v * self.heading.sin()];
         // Regenerate when the camera has moved a quarter of the view radius,
         // or the tile size, radius or phason changed.
@@ -236,16 +316,22 @@ impl Engine for Quasicrystal {
         let c = &vs.controls;
         let edge = edge_length(c.scale);
         let relief = c.deformation.clamp(0.0, 1.0);
-        let eye_h = edge * (3.2 + 2.2 * relief);
+        // Glide: just over the rooftops (the towers are capped below this)
+        // up to an overview of the aperiodic order, looking ahead low and
+        // down high.
+        let alt = self.altitude_edges();
+        let eye_h = edge * alt;
+        let high = (alt - MIN_GLIDE_EDGES) / (MAX_GLIDE_EDGES - MIN_GLIDE_EDGES);
         let g = [self.pos[0] - self.origin[0], self.pos[1] - self.origin[1]];
         let yaw = self.heading + vs.view[0];
-        let pitch = -0.5 + 0.12 * (0.5 * self.turn).sin() + vs.view[1];
+        let pitch = -0.2 - 0.7 * high + 0.1 * (0.5 * self.turn).sin() + vs.view[1];
         let eye = [g[0], eye_h, g[1]];
         let dir = [yaw.cos() * pitch.cos(), pitch.sin(), yaw.sin() * pitch.cos()];
         let (eye, frame) = look_at(eye, [eye[0] + dir[0], eye[1] + dir[1], eye[2] + dir[2]], 0.15 * c.view_roll);
         set_camera(u, eye, &frame);
         u.extra[0] = [edge as f32, relief as f32, c.symmetry as f32, c.density as f32];
-        u.extra[1] = [self.variant as f32, view_radius(limits.tier, c.detail) as f32, 0.0, 0.0];
+        u.extra[1] = [self.variant as f32, view_radius(limits.tier, c.detail) as f32, (MAX_TOWER_EDGES * edge) as f32, 0.0];
+        u.phases[2] = (0.6 / view_radius(limits.tier, c.detail)) as f32;
     }
 
     fn passes(&self) -> &'static [PassSpec] {

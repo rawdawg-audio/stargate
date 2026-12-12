@@ -138,6 +138,69 @@ pub fn penrose(edge: f64, centre: P2, radius: f64, cap: usize) -> Option<Vec<Rob
     deflate(sun(edge * PHI.powi(LEVELS as i32)), LEVELS, centre, radius, cap)
 }
 
+/// A stable identity of a triangle (its vertices on a grid of `q`).
+pub fn tri_id(t: &Robinson, q: f64) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64 ^ t.kind as u64;
+    for p in [t.a, t.b, t.c] {
+        for v in p {
+            h ^= ((v / q).round() as i64) as u64;
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+    h
+}
+
+/// [`penrose`] with, for every triangle, the identities of its ancestors
+/// two and four substitutions up: the tiles of the φ²- and φ⁴-inflated
+/// tilings that contain it (substitution is exact, so these "districts"
+/// are tiles of the same tiling at larger scales, and the same everywhere
+/// the patch is regenerated). The triangles equal those of [`penrose`].
+pub fn penrose_hierarchy(edge: f64, centre: P2, radius: f64, cap: usize) -> Option<Vec<(Robinson, u64, u64)>> {
+    let coarse = deflate(sun(edge * PHI.powi(LEVELS as i32)), LEVELS - 4, centre, radius, cap)?;
+    let q4 = edge * PHI.powi(4) * 1e-3;
+    let q2 = edge * PHI.powi(2) * 1e-3;
+    let mut out = Vec::new();
+    for t4 in &coarse {
+        let id4 = tri_id(t4, q4);
+        for t2 in deflate(vec![*t4], 2, centre, radius, cap)? {
+            let id2 = tri_id(&t2, q2);
+            for t in deflate(vec![t2], 2, centre, radius, cap)? {
+                out.push((t, id2, id4));
+            }
+        }
+        if out.len() > cap {
+            return None;
+        }
+    }
+    Some(out)
+}
+
+/// A hash of `x` in 0…1.
+pub fn unit_hash(x: u64) -> f64 {
+    let mut z = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
+}
+
+/// Circumradius of the Ammann–Beenker window (a regular octagon of unit
+/// side): `1 / (2 sin(π/8))`.
+pub fn window_radius() -> f64 {
+    1.0 / (2.0 * (PI / 8.0).sin())
+}
+
+/// How deep the tile lies in the acceptance window, 0 (edge) … 1 (centre):
+/// one minus the distance of its centre's perpendicular image from the
+/// window centre over the window's circumradius. A structural, aperiodic
+/// scalar of the cut-and-project tiling (deep tiles sit in the most
+/// symmetric neighbourhoods).
+pub fn window_depth(t: &AbTile, gamma: P2) -> f64 {
+    let c = t.corners();
+    let m = scale(c.iter().fold([0.0, 0.0], |acc, z| add(acc, perp(*z))), 0.25);
+    let d = dist(m, gamma);
+    (1.0 - d / window_radius()).clamp(0.0, 1.0)
+}
+
 // ---------------------------------------------------------------------
 // Ammann–Beenker
 
