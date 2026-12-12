@@ -327,7 +327,7 @@ pub static SCENES: [SceneInfo; SCENE_COUNT] = [
         truth: "Seeded particles integrated with fixed-step RK4 on the documented ODEs; trails are their real trajectories.",
         variants: &["Lorenz", "Rössler", "Aizawa", "Thomas"],
         controls: [
-            Some("System parameter within its documented safe range"),
+            Some("System parameter, through its measured chaotic intervals"),
             Some("Active particles (bounded pool per quality tier)"),
             NA,
             Some("Viewing orbit"),

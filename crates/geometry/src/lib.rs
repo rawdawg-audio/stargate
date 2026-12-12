@@ -7,6 +7,7 @@
 
 pub use bytemuck;
 
+pub mod attractors;
 pub mod driver;
 pub mod engines;
 pub mod fractal;
@@ -37,6 +38,7 @@ pub fn kernel(scene: SceneId) -> Option<&'static str> {
         SceneId::Hyperspace => include_str!("../shaders/hyperspace.wgsl"),
         SceneId::OneSidedUniverse => include_str!("../shaders/one_sided.wgsl"),
         SceneId::ImpossibleCathedral => include_str!("../shaders/portals.wgsl"),
+        SceneId::ChaoticAttractor => include_str!("../shaders/attractor.wgsl"),
         _ => return None,
     })
 }

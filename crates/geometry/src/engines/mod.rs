@@ -13,6 +13,7 @@ use sg_core::scenes::SceneId;
 use sg_core::sim::VisualState;
 use sg_core::state::Quality;
 
+pub mod attractor;
 pub mod bulb;
 pub mod cathedral;
 pub mod cathedral_portals;
@@ -157,6 +158,7 @@ pub fn create(scene: SceneId, variant: usize, seed: u32) -> Option<Box<dyn Engin
         SceneId::Hyperspace => Box::new(hyperspace::Hyperspace::new(variant, seed)),
         SceneId::OneSidedUniverse => Box::new(one_sided::OneSided::new(variant, seed)),
         SceneId::ImpossibleCathedral => Box::new(cathedral_portals::ImpossibleCathedral::new(variant, seed)),
+        SceneId::ChaoticAttractor => Box::new(attractor::Attractor::new(variant, seed)),
         _ => return None,
     })
 }
