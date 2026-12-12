@@ -249,8 +249,12 @@ impl GpuContext {
         Err(last)
     }
 
-    /// Returns the first error recorded since the last check.
+    /// Returns the first error recorded since the last check. Polls the
+    /// device first (non-blocking) so that pending device-lost callbacks
+    /// run: a real loss (driver reset, removal) is reported at once; an
+    /// explicit `destroy` only once the device's queue has drained.
     pub fn check(&self) -> Result<(), GpuError> {
+        let _ = self.device.poll(wgpu::PollType::Poll);
         if self.errors.is_lost() {
             return Err(GpuError::Lost(self.errors.take().unwrap_or_default()));
         }
