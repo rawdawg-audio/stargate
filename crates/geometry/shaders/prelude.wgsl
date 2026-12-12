@@ -42,6 +42,7 @@ fn u_complexity() -> f32 { return F.ctrl2.w; }
 fn u_ripple() -> f32 { return F.ctrl3.x; }
 fn u_asym() -> f32 { return F.ctrl3.y; }
 fn u_roll() -> f32 { return F.ctrl3.z; }
+fn u_ctrl_motion() -> f32 { return F.ctrl3.w; }
 fn u_band(i: i32) -> f32 {
     if (i < 4) { return F.bands0[i]; }
     return F.bands1[min(i - 4, 2)];

@@ -15,8 +15,11 @@ use sg_core::state::Quality;
 
 pub mod bulb;
 pub mod cathedral;
+pub mod hyperbolic;
+pub mod hyperspace;
 pub mod julia;
 pub mod slit_gate;
+pub mod spherical;
 
 /// Hard per-tier budgets (TDD §5.1). Engines may use less, never more.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -147,6 +150,9 @@ pub fn create(scene: SceneId, variant: usize, seed: u32) -> Option<Box<dyn Engin
         SceneId::JuliaAbyss => Box::new(julia::Julia::new(variant, seed)),
         SceneId::Mandelbulb => Box::new(bulb::Bulb::new(variant, seed)),
         SceneId::IfsCathedral => Box::new(cathedral::Cathedral::new(variant, seed)),
+        SceneId::HyperbolicLabyrinth => Box::new(hyperbolic::Hyperbolic::new(variant, seed)),
+        SceneId::SphericalContinuum => Box::new(spherical::Spherical::new(variant, seed)),
+        SceneId::Hyperspace => Box::new(hyperspace::Hyperspace::new(variant, seed)),
         _ => return None,
     })
 }

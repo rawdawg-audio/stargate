@@ -10,8 +10,11 @@ pub use bytemuck;
 pub mod driver;
 pub mod engines;
 pub mod fractal;
+pub mod hyperbolic;
 pub mod math;
 pub mod palette;
+pub mod polytopes;
+pub mod spherical;
 pub mod uniforms;
 
 use sg_core::scenes::SceneId;
@@ -27,11 +30,27 @@ pub fn kernel(scene: SceneId) -> Option<&'static str> {
         SceneId::JuliaAbyss => include_str!("../shaders/julia_abyss.wgsl"),
         SceneId::Mandelbulb => include_str!("../shaders/mandelbulb.wgsl"),
         SceneId::IfsCathedral => include_str!("../shaders/ifs_cathedral.wgsl"),
+        SceneId::HyperbolicLabyrinth => include_str!("../shaders/hyperbolic.wgsl"),
+        SceneId::SphericalContinuum => include_str!("../shaders/spherical.wgsl"),
+        SceneId::Hyperspace => include_str!("../shaders/hyperspace.wgsl"),
         _ => return None,
     })
 }
 
-/// Complete WGSL of one engine: prelude + kernel.
+/// Constants generated from the CPU geometry and appended to a kernel (the
+/// 600-cell's vertices), so CPU and GPU use identical data.
+pub fn generated(scene: SceneId) -> String {
+    match scene {
+        SceneId::SphericalContinuum => {
+            let v = polytopes::vertices600();
+            let items: Vec<String> = v.iter().map(|p| format!("vec4<f32>({:.9}, {:.9}, {:.9}, {:.9})", p[0], p[1], p[2], p[3])).collect();
+            format!("const V600 = array<vec4<f32>, {}>(\n    {}\n);\n", v.len(), items.join(",\n    "))
+        }
+        _ => String::new(),
+    }
+}
+
+/// Complete WGSL of one engine: prelude + generated constants + kernel.
 pub fn shader_source(scene: SceneId) -> Option<String> {
-    kernel(scene).map(|k| format!("{PRELUDE}\n{k}"))
+    kernel(scene).map(|k| format!("{PRELUDE}\n{}\n{k}", generated(scene)))
 }

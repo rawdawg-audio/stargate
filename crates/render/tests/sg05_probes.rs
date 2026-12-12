@@ -3,61 +3,19 @@
 //! adapter (hardware or software); NOT RUN without one unless
 //! `SG_REQUIRE_GPU` is set.
 
-use sg_core::analysis::FeatureFrame;
-use sg_core::params::{ParamId, ParamValues};
+use sg_core::params::ParamId;
 use sg_core::scenes::SceneId;
-use sg_core::sim::{Simulation, StepInput, VisualState};
-use sg_core::state::{Prefs, Quality};
+use sg_core::sim::VisualState;
+use sg_core::state::Quality;
 use sg_geometry::engines::bulb::step_factor;
 use sg_geometry::engines::QualityLimits;
 use sg_geometry::fractal;
 use sg_geometry::math::{add3, norm3, scale3};
-use sg_render::{GpuContext, Renderer};
-use std::sync::Arc;
+use sg_render::Renderer;
 
-fn gpu() -> Option<Arc<GpuContext>> {
-    match GpuContext::headless() {
-        Ok(g) => Some(Arc::new(g)),
-        Err(e) => {
-            assert!(std::env::var_os("SG_REQUIRE_GPU").is_none(), "SG_REQUIRE_GPU is set but no adapter works: {e}");
-            println!("NOT RUN: no GPU adapter ({e})");
-            None
-        }
-    }
-}
-
-/// A visual state for `scene`/`variant` after `seconds` of the given input.
-pub fn state(scene: SceneId, variant: usize, frame: Option<FeatureFrame>, seconds: f64, set: &[(ParamId, f64)]) -> VisualState {
-    let mut p = ParamValues::default();
-    p.set(ParamId::Scene, scene.index() as f64);
-    p.set(ParamId::Variant, variant as f64);
-    for (id, v) in set {
-        p.set(*id, *v);
-    }
-    let routes = sg_core::presets::default_routes();
-    let mut sim = Simulation::with_params(&p);
-    let prefs = Prefs { comfort: false, ..Prefs::default() };
-    let mut vs = sim.step(&StepInput { params: &p, routes: &routes, prefs: &prefs, features: frame.as_ref(), dt: 0.0, view: [0.0, 0.0] });
-    let n = (seconds * 30.0) as usize;
-    for _ in 0..n {
-        vs =
-            sim.step(&StepInput { params: &p, routes: &routes, prefs: &prefs, features: frame.as_ref(), dt: 1.0 / 30.0, view: [0.0, 0.0] });
-    }
-    vs
-}
-
-fn frame(bands_db: [f32; 7], rms_db: f32) -> FeatureFrame {
-    FeatureFrame {
-        valid: true,
-        idle: false,
-        rms_db,
-        peak_db: rms_db + 3.0,
-        band_db: bands_db,
-        centroid: 0.5,
-        sample_rate: 48_000,
-        ..FeatureFrame::default()
-    }
-}
+#[path = "../../../test-support/probes.rs"]
+mod probes;
+use probes::{frame, gpu, state};
 
 fn screen(px: u32, py: u32, w: u32, h: u32) -> [f64; 2] {
     let x = (2.0 * (px as f64 + 0.5) - w as f64) / h as f64;
