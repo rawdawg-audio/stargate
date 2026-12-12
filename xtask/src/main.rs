@@ -3,6 +3,7 @@
 mod abi;
 mod bench;
 mod fixture;
+mod measure;
 mod package;
 mod render;
 
@@ -68,6 +69,8 @@ const HELP: &str = "cargo xtask <command> [options]
   abi-smoke [--package DIR | --clap FILE --vst3 BUNDLE] [--expect-version X.Y.Z]
   bench [--width 1280] [--height 720] [--frames 30] [--tier low|medium|high] [--out artifacts/bench]
   soak [--minutes 30] [--out artifacts/soak]
+  co-measure [--presets \"A,B\"] [--out artifacts/co-measure.json] [--width 192] [--height 108] [--no-latency]
+             paired matched-time renders of musical fixtures: colour/structure response, latency
 ";
 
 fn run(cmd: &str, args: &Args) -> Result<(), String> {
@@ -97,6 +100,7 @@ fn run(cmd: &str, args: &Args) -> Result<(), String> {
         "abi-smoke" => abi::smoke(args),
         "bench" => bench::bench(args),
         "soak" => bench::soak(args),
+        "co-measure" => measure::co_measure(args),
         "help" | "--help" | "-h" => {
             print!("{HELP}");
             Ok(())

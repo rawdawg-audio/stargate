@@ -401,6 +401,16 @@ impl Renderer {
         self.feedback_valid = false;
     }
 
+    /// Forgets the engine state and the feedback, so the next frame starts
+    /// a scene from its seed even when its (scene, variant, seed, epoch) key
+    /// equals the previous run's. Used between independent offline runs on
+    /// one renderer; pipelines are kept.
+    pub fn reset_scene_state(&mut self) {
+        self.driver = SceneDriver::new();
+        self.last_epoch = None;
+        self.feedback_valid = false;
+    }
+
     fn ensure_targets(&mut self, output: (u32, u32), scale: f32) {
         let cap = self.gpu.caps.max_texture;
         let ow = output.0.clamp(1, MAX_WIDTH.min(cap));
