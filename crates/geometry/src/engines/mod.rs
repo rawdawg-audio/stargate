@@ -17,6 +17,7 @@ pub mod attractor;
 pub mod bulb;
 pub mod cathedral;
 pub mod cathedral_portals;
+pub mod gyroid;
 pub mod hyperbolic;
 pub mod hyperspace;
 pub mod julia;
@@ -159,6 +160,7 @@ pub fn create(scene: SceneId, variant: usize, seed: u32) -> Option<Box<dyn Engin
         SceneId::OneSidedUniverse => Box::new(one_sided::OneSided::new(variant, seed)),
         SceneId::ImpossibleCathedral => Box::new(cathedral_portals::ImpossibleCathedral::new(variant, seed)),
         SceneId::ChaoticAttractor => Box::new(attractor::Attractor::new(variant, seed)),
+        SceneId::GyroidOcean => Box::new(gyroid::GyroidOcean::new(variant, seed)),
         _ => return None,
     })
 }
@@ -166,10 +168,15 @@ pub fn create(scene: SceneId, variant: usize, seed: u32) -> Option<Box<dyn Engin
 /// A look-at camera: returns the eye and the frame (right, up, forward) as
 /// the columns of a 4×4 matrix for `FrameUniforms::cam`.
 pub fn look_at(eye: V3, target: V3, roll: f64) -> (V3, M4) {
+    look_at_up(eye, target, [0.0, 1.0, 0.0], roll)
+}
+
+/// [`look_at`] with an explicit up hint (for scenes whose vertical is not +y).
+pub fn look_at_up(eye: V3, target: V3, up_hint: V3, roll: f64) -> (V3, M4) {
     let f = norm3(sub3(target, eye));
-    let mut up = [0.0, 1.0, 0.0];
+    let mut up = norm3(up_hint);
     if dot3(f, up).abs() > 0.99 {
-        up = [0.0, 0.0, 1.0];
+        up = if up[2].abs() < 0.9 { [0.0, 0.0, 1.0] } else { [0.0, 1.0, 0.0] };
     }
     let r0 = norm3(cross(f, up));
     let u0 = cross(r0, f);

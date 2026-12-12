@@ -147,6 +147,8 @@ impl SceneId {
             // Only the ascending loop has stairs and a rise; two right
             // turns is flat.
             (SceneId::ImpossibleCathedral, SceneControl::Deformation | SceneControl::Detail) => base && variant == 0,
+            // The helicoid is a zero set with no level family to offset.
+            (SceneId::GyroidOcean, SceneControl::Symmetry) => base && variant != 3,
             _ => base,
         }
     }

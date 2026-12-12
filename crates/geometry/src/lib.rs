@@ -14,6 +14,7 @@ pub mod fractal;
 pub mod hyperbolic;
 pub mod math;
 pub mod palette;
+pub mod periodic;
 pub mod polytopes;
 pub mod portals;
 pub mod spherical;
@@ -39,6 +40,7 @@ pub fn kernel(scene: SceneId) -> Option<&'static str> {
         SceneId::OneSidedUniverse => include_str!("../shaders/one_sided.wgsl"),
         SceneId::ImpossibleCathedral => include_str!("../shaders/portals.wgsl"),
         SceneId::ChaoticAttractor => include_str!("../shaders/attractor.wgsl"),
+        SceneId::GyroidOcean => include_str!("../shaders/gyroid.wgsl"),
         _ => return None,
     })
 }

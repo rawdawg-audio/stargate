@@ -262,8 +262,9 @@ fn fs_main(in: VsFull) -> FsOut {
         }
         col = col * (0.75 + 0.7 * u_rms());
     }
-    // Distances are in walker units: fog follows the room size.
-    col = fog_mix(col, t * F.extra[12].z, 0.008 + 0.04 * F.extra[12].w);
+    // Distances are in walker units: fog follows the room size. A ray that
+    // found nothing is fogged fully (where its march stopped would band).
+    col = fog_mix(col, select(140.0, t, hit) * F.extra[12].z, 0.008 + 0.04 * F.extra[12].w);
     out.color = vec4(finite3(col), 1.0);
     return out;
 }
