@@ -1,0 +1,148 @@
+{
+  "adapter": "D3D12 (Intel(R) UHD Graphics) · Gl · IntegratedGpu · 4.1 (Core Profile) Mesa 23.2.1-1ubuntu3.1~22.04.4",
+  "analysis_x_realtime": 126.44942974974217,
+  "audio_note": "copy_exact + AudioTap::after_block, the work of both adapters' process(), timed in this process (not through a host)",
+  "audio_path": [
+    {
+      "block": 32,
+      "deadline_ns": 666666.6666666666,
+      "max_ns": 427.0,
+      "p50_ns": 20.0,
+      "p95_ns": 22.0,
+      "p99_ns": 23.0,
+      "tap": false
+    },
+    {
+      "block": 32,
+      "deadline_ns": 666666.6666666666,
+      "max_ns": 29881.0,
+      "p50_ns": 55.0,
+      "p95_ns": 61.0,
+      "p99_ns": 75.0,
+      "tap": true
+    },
+    {
+      "block": 256,
+      "deadline_ns": 5333333.333333333,
+      "max_ns": 46794.0,
+      "p50_ns": 29.0,
+      "p95_ns": 31.0,
+      "p99_ns": 33.0,
+      "tap": false
+    },
+    {
+      "block": 256,
+      "deadline_ns": 5333333.333333333,
+      "max_ns": 87867.0,
+      "p50_ns": 305.0,
+      "p95_ns": 354.0,
+      "p99_ns": 481.0,
+      "tap": true
+    },
+    {
+      "block": 1024,
+      "deadline_ns": 21333333.333333332,
+      "max_ns": 25523.0,
+      "p50_ns": 104.0,
+      "p95_ns": 108.0,
+      "p99_ns": 110.0,
+      "tap": false
+    },
+    {
+      "block": 1024,
+      "deadline_ns": 21333333.333333332,
+      "max_ns": 99400.0,
+      "p50_ns": 1240.0,
+      "p95_ns": 1812.0,
+      "p99_ns": 2419.0,
+      "tap": true
+    }
+  ],
+  "build": "release",
+  "gpu": [
+    {
+      "median_ms": 13.387088,
+      "p95_ms": 15.884145999999998,
+      "scene": "Slit Gate",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 6.328094,
+      "p95_ms": 6.980089,
+      "scene": "Julia Abyss",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 10.337379,
+      "p95_ms": 12.928424000000001,
+      "scene": "Mandelbulb",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 18.106263000000002,
+      "p95_ms": 19.261479,
+      "scene": "Mandelbox / IFS Cathedral",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 11.558047,
+      "p95_ms": 12.485421,
+      "scene": "Hyperbolic Labyrinth",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 34.125844,
+      "p95_ms": 35.432693,
+      "scene": "Spherical Continuum",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 4.060773,
+      "p95_ms": 4.78313,
+      "scene": "Hyperspace",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 5.399399,
+      "p95_ms": 7.9389009999999995,
+      "scene": "One-Sided Universe",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 17.102956,
+      "p95_ms": 18.464185,
+      "scene": "Impossible Cathedral",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 6.725499,
+      "p95_ms": 7.993837999999999,
+      "scene": "Chaotic Attractor",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 15.072093,
+      "p95_ms": 18.573471,
+      "scene": "Gyroid Ocean",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 7.037388,
+      "p95_ms": 8.0946,
+      "scene": "Quasicrystal",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 12.452585000000001,
+      "p95_ms": 17.578808000000002,
+      "scene": "Curvature Well",
+      "tier": "medium"
+    }
+  ],
+  "gpu_frames": 20,
+  "gpu_height": 720,
+  "gpu_width": 1280,
+  "note": "Measured on this machine and adapter; the TDD's frame-rate targets are for benchmarked discrete GPUs.",
+  "stargate_version": "0.1.0",
+  "tool": "cargo xtask bench"
+}

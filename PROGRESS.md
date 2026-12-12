@@ -1,6 +1,6 @@
 # Stargate — progress and evidence log
 
-Branch `main` (local commits only; nothing pushed). Last updated 2026-12-12.
+Branch `main` (local commits only; nothing pushed). Last updated 2026-12-12. Last full gate: fmt, clippy (Linux and Windows-gnu), `LIBGL_ALWAYS_SOFTWARE=1 SG_REQUIRE_DISPLAY=1 SG_REQUIRE_GPU=1 cargo test --workspace --locked` (152 tests), release build, package + ABI smoke, 44/44 mutations killed.
 Contract: [Stargate-TDD.md](Stargate-TDD.md). Plan: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
 Decisions: [docs/adr/](docs/adr/). Gates: [docs/verification/acceptance.md](docs/verification/acceptance.md).
 
@@ -15,7 +15,7 @@ Status words: **DONE** (implemented and verified by the command shown), **PARTIA
 | C — Julia, Mandelbulb, Mandelbox/IFS | DONE (visual polish of the Mandelbox interior pending) | `sg05_fractals` (6), `sg05_probes` (4: GPU vs CPU) |
 | D — Hyperbolic H²×R, Spherical S³, Hyperspace | DONE (polytope framing/colour polish pending) | `sg06_curved` (10), `sg06_probes` (2), `sg07_hyperspace` (3) |
 | E — One-Sided, Impossible Cathedral, Attractor, Gyroid, Quasicrystal, Curvature Well | DONE: all six engines, so all 13 exist | `sg07_topology` (8), `sg07_probes` (2), `sg08_attractors` (6), `sg08_fields` (5), `sg08_tilings` (8), `sg08_lensing` (5), `sg08_probes` (4), `sg09_reactivity` (1, all engines) |
-| F — presets, presentation, state, robustness | PARTIAL: user preset library (save/load `.stargatepreset`, no native dialogs), coherent preset application with host gestures, in-window presentation (Escape), GPU robustness tests (sizes, resizing, device loss, missing adapter, pause). Open: live surface loss and minimise in a host, two editors at once, a separate fullscreen window (optional in the contract; not built) | `library::tests` (4), `ui::tests` (2), `sg11_robustness` (5) |
+| F — presets, presentation, state, robustness | PARTIAL: user preset library (save/load `.stargatepreset`, no native dialogs), coherent preset application with host gestures, in-window presentation (Escape), GPU robustness tests (sizes, resizing, device loss, missing adapter, pause), a 30-minute soak without memory growth. Open: live surface loss and minimise in a host, two editors at once, a separate fullscreen window (optional in the contract; not built) | `library::tests` (4), `ui::tests` (2), `sg11_robustness` (5) |
 | G — hardening, tooling, distribution, docs | PARTIAL: mutation check (44 mutations), packaging with checksums and notices, packaged-binary ABI smoke (Linux, and Windows natively), bench and soak commands, CI and release workflows with tested guard scripts, Dependabot, README, user guide, geometry and rendering notes, contributing/security/conduct/changelog. Open: CI and release dry run (nothing pushed), validators, native GPUs, real DAWs | `scripts/mutation_check.py`, `cargo xtask package/abi-smoke/bench/soak`, `scripts/test_release_scripts.py` |
 
 ## Feasibility gate (TDD §11.1)
