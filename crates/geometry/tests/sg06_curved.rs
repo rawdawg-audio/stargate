@@ -5,6 +5,7 @@ use sg_core::params::{ParamId, ParamValues};
 use sg_core::sim::{Simulation, StepInput};
 use sg_core::state::{Prefs, Quality};
 use sg_geometry::engines::hyperbolic::Hyperbolic;
+use sg_geometry::engines::hyperbolic::Walls;
 use sg_geometry::engines::spherical::{isoclinic, nearest, Spherical};
 use sg_geometry::engines::{Engine, QualityLimits};
 use sg_geometry::hyperbolic::*;
@@ -175,19 +176,53 @@ fn curvature_radius_changes_the_geometry_not_just_the_scale() {
 
 #[test]
 fn hyperbolic_camera_stays_bounded_and_out_of_walls() {
-    let mut p = ParamValues::default();
-    p.set(ParamId::Scene, 4.0);
-    p.set(ParamId::Travel, 1.0);
-    let mut sim = Simulation::with_params(&p);
-    let mut e = Hyperbolic::new(0, 7);
-    let l = QualityLimits::for_tier(Quality::Medium);
-    for _ in 0..3000 {
-        let vs =
-            sim.step(&StepInput { params: &p, routes: &[], prefs: &Prefs::default(), features: None, dt: 1.0 / 30.0, view: [0.0, 0.0] });
-        e.advance(&vs, &l);
-        assert!(-lorentz(e.frame().p, ORIGIN) <= sg_geometry::engines::hyperbolic::RECENTER_COSH * 1.05, "unbounded camera position");
+    // At every step the eye is outside the wall solid (the kernel's own
+    // distance, CPU twin), for wall heights and thicknesses across the
+    // Scale, Symmetry and Deformation ranges and at full speed both ways.
+    let mut worst = f64::MAX;
+    for variant in 0..3 {
+        for (scale, sym, def, travel) in
+            [(1.0, 50.0, 20.0, 1.0), (8.0, 100.0, 0.0, 1.0), (0.25, 0.0, 100.0, -1.0), (4.0, 100.0, 100.0, 0.6), (8.0, 0.0, 0.0, -1.0)]
+        {
+            let mut p = ParamValues::default();
+            p.set(ParamId::Scene, 4.0);
+            p.set(ParamId::Variant, variant as f64);
+            p.set(ParamId::Travel, travel);
+            p.set(ParamId::Scale, scale);
+            p.set(ParamId::Symmetry, sym);
+            p.set(ParamId::Deformation, def);
+            p.set(ParamId::Motion, 2.0);
+            let mut sim = Simulation::with_params(&p);
+            let mut e = Hyperbolic::new(variant, 7);
+            let l = QualityLimits::for_tier(Quality::Medium);
+            for i in 0..3000 {
+                let vs = sim.step(&StepInput {
+                    params: &p,
+                    routes: &[],
+                    prefs: &Prefs::default(),
+                    features: None,
+                    dt: 1.0 / 30.0,
+                    view: [0.0, 0.0],
+                });
+                e.advance(&vs, &l);
+                assert!(
+                    -lorentz(e.frame().p, ORIGIN) <= sg_geometry::engines::hyperbolic::RECENTER_COSH * 1.05,
+                    "unbounded camera position"
+                );
+                if i > 30 {
+                    let (x, h) = e.eye();
+                    let clear = Walls::new(e.group(), &vs.controls).distance(x, h);
+                    worst = worst.min(clear);
+                    assert!(
+                        clear > 0.02,
+                        "variant {variant}, scale {scale}, travel {travel}: the eye is in a wall (clearance {clear:.4}) at step {i}"
+                    );
+                }
+            }
+            assert!(e.recentres() > 0, "100 s of travel recentred the camera");
+        }
     }
-    assert!(e.recentres() > 0, "100 s of travel recentred the camera");
+    println!("smallest clearance of the eye from the walls: {worst:.4}");
 }
 
 #[test]

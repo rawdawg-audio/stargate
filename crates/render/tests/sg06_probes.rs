@@ -21,40 +21,18 @@ fn v3(a: [f32; 4]) -> L3 {
     [a[0] as f64, a[1] as f64, a[2] as f64]
 }
 
-/// CPU twin of the hyperbolic kernel's `scene_de` (f64).
+/// The kernel's walls from the frame's uniforms; their distance function
+/// is the engine's CPU twin of `scene_de`.
 fn hyper_de(u: &sg_geometry::uniforms::FrameUniforms, x: L3, h: f64) -> f64 {
-    let n = [v3(u.extra[0]), v3(u.extra[1]), v3(u.extra[2])];
-    let mut x = x;
-    for _ in 0..64 {
-        let mut done = true;
-        for k in &n {
-            let d = hy::lorentz(x, *k);
-            if d < 0.0 {
-                x = hy::add(x, hy::scale(*k, -2.0 * d));
-                done = false;
-            }
-        }
-        if done {
-            break;
-        }
-        x = hy::reproject(x);
-    }
-    let r = u.extra[3][0] as f64;
-    let (thick, arch_w, wall_h) = (u.extra[3][1] as f64, u.extra[3][2] as f64, u.extra[3][3] as f64);
-    let dw = r * hy::lorentz(x, n[2]).abs().asinh();
-    let foot = hy::reproject(hy::add(x, hy::scale(n[2], -hy::lorentz(x, n[2]))));
-    let along = r * (-hy::lorentz(foot, v3(u.extra[5]))).max(1.0).acosh();
-    let k = (along / arch_w.max(1e-3)).clamp(0.0, 1.0);
-    let open_top = if along <= arch_w { 0.72 * wall_h * (1.0 - k * k).max(0.0).sqrt() } else { 0.0 };
-    let dh = (dw - thick).max(0.0);
-    let dv = if h > wall_h {
-        h - wall_h
-    } else if h < open_top {
-        open_top - h
-    } else {
-        0.0
+    let w = sg_geometry::engines::hyperbolic::Walls {
+        normals: [v3(u.extra[0]), v3(u.extra[1]), v3(u.extra[2])],
+        r: u.extra[3][0] as f64,
+        thick: u.extra[3][1] as f64,
+        arch: u.extra[3][2] as f64,
+        height: u.extra[3][3] as f64,
+        vertex: v3(u.extra[5]),
     };
-    (dh * dh + dv * dv).sqrt().min(h.max(0.0))
+    w.distance(x, h)
 }
 
 #[test]
