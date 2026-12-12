@@ -2167,13 +2167,18 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 name = "xtask"
 version = "0.1.0"
 dependencies = [
+ "clack-host",
  "hound",
+ "libloading 0.9.1",
  "png",
  "serde_json",
  "sha2",
  "stargate-core",
  "stargate-geometry",
  "stargate-render",
+ "stargate-vst3",
+ "vst3",
+ "wgpu",
 ]
 
 [[package]]

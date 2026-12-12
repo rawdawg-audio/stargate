@@ -15,7 +15,8 @@ Status words: **DONE** (implemented and verified by the command shown), **PARTIA
 | C — Julia, Mandelbulb, Mandelbox/IFS | DONE (visual polish of the Mandelbox interior pending) | `sg05_fractals` (6), `sg05_probes` (4: GPU vs CPU) |
 | D — Hyperbolic H²×R, Spherical S³, Hyperspace | DONE (polytope framing/colour polish pending) | `sg06_curved` (10), `sg06_probes` (2), `sg07_hyperspace` (3) |
 | E — One-Sided, Impossible Cathedral, Attractor, Gyroid, Quasicrystal, Curvature Well | DONE: all six engines, so all 13 exist | `sg07_topology` (8), `sg07_probes` (2), `sg08_attractors` (6), `sg08_fields` (5), `sg08_tilings` (8), `sg08_lensing` (5), `sg08_probes` (4), `sg09_reactivity` (1, all engines) |
-| F, G | NOT RUN | |
+| F — presets, presentation, state, robustness | PARTIAL: user preset library (save/load `.stargatepreset`, no native dialogs), coherent preset application with host gestures, in-window presentation (Escape), GPU robustness tests (sizes, resizing, device loss, missing adapter, pause). Open: live surface loss and minimise in a host, two editors at once, a separate fullscreen window (optional in the contract; not built) | `library::tests` (4), `ui::tests` (2), `sg11_robustness` (5) |
+| G — hardening, tooling, distribution, docs | PARTIAL: mutation check (44 mutations), packaging with checksums and notices, packaged-binary ABI smoke (Linux, and Windows natively), bench and soak commands, CI and release workflows with tested guard scripts, Dependabot, README, user guide, geometry and rendering notes, contributing/security/conduct/changelog. Open: CI and release dry run (nothing pushed), validators, native GPUs, real DAWs | `scripts/mutation_check.py`, `cargo xtask package/abi-smoke/bench/soak`, `scripts/test_release_scripts.py` |
 
 ## Feasibility gate (TDD §11.1)
 
@@ -33,10 +34,14 @@ See `docs/verification/acceptance.md`. Owner decisions: vendor `leo-aa88` and CL
 
 ## Next action
 
-Slice F: presets library and import/export, the presentation window, state and gestures with the editor in both
-formats, GPU loss/missing (SG-11), soak. Then Slice G (mutation script, bench, packaging, CI/release workflows, docs).
+Needs the owner: push (CI has never run), the release dry run, the open identity decisions. Needs other machines or
+people: the rawDAWg journey and other DAWs, `clap-validator` / `pluginval`, a native Linux GPU and an MSVC build,
+frame-rate targets on a benchmarked discrete GPU, viewing by a person. In this repository: a separate presentation
+window (optional), live surface-loss and minimise tests in a host, the hyperbolic camera's corridor navigation
+(through doorways rather than over walls) at large radii.
 
 Visual review list (needs a person; measured where possible): Mandelbox interior sparkle (regional 1.5/255 per frame),
-polytope size and colour, Slit Gate moiré near the horizon, palettes per preset.
+polytope size and colour, Slit Gate moiré near the horizon, the "No End to the Horizon" preset starting close to a
+fibre, palettes per preset.
 
 Known: headless rendering on the WSL Intel GL adapter is slow (10 s of 1280×720 in ~3m42s); optimisation pending.

@@ -181,9 +181,19 @@ fn hyperbolic_camera_stays_bounded_and_out_of_walls() {
     // Scale, Symmetry and Deformation ranges and at full speed both ways.
     let mut worst = f64::MAX;
     for variant in 0..3 {
-        for (scale, sym, def, travel) in
-            [(1.0, 50.0, 20.0, 1.0), (8.0, 100.0, 0.0, 1.0), (0.25, 0.0, 100.0, -1.0), (4.0, 100.0, 100.0, 0.6), (8.0, 0.0, 0.0, -1.0)]
-        {
+        // R = 1: rooms too small to walk (the camera flies over them); R = 3:
+        // rooms large enough to walk through, rising over walls as needed.
+        for (scale, sym, def, travel, radius) in [
+            (1.0, 50.0, 20.0, 1.0, 1.0),
+            (8.0, 100.0, 0.0, 1.0, 1.0),
+            (0.25, 0.0, 100.0, -1.0, 1.0),
+            (4.0, 100.0, 100.0, 0.6, 1.0),
+            (8.0, 0.0, 0.0, -1.0, 1.0),
+            (1.0, 50.0, 20.0, 1.0, 3.0),
+            (8.0, 100.0, 0.0, 1.0, 3.0),
+            (8.0, 0.0, 100.0, -1.0, 3.0),
+            (0.25, 100.0, 0.0, 0.5, 3.0),
+        ] {
             let mut p = ParamValues::default();
             p.set(ParamId::Scene, 4.0);
             p.set(ParamId::Variant, variant as f64);
@@ -192,9 +202,11 @@ fn hyperbolic_camera_stays_bounded_and_out_of_walls() {
             p.set(ParamId::Symmetry, sym);
             p.set(ParamId::Deformation, def);
             p.set(ParamId::Motion, 2.0);
+            p.set(ParamId::CurvatureRadius, radius);
             let mut sim = Simulation::with_params(&p);
             let mut e = Hyperbolic::new(variant, 7);
             let l = QualityLimits::for_tier(Quality::Medium);
+            let mut walked = false;
             for i in 0..3000 {
                 let vs = sim.step(&StepInput {
                     params: &p,
@@ -215,11 +227,18 @@ fn hyperbolic_camera_stays_bounded_and_out_of_walls() {
                     worst = worst.min(clear);
                     assert!(
                         clear > 0.02,
-                        "variant {variant}, scale {scale}, travel {travel}: the eye is in a wall (clearance {clear:.4}) at step {i}"
+                        "variant {variant}, scale {scale}, R {radius}, travel {travel}: the eye is in a wall (clearance {clear:.4}) at step {i}"
                     );
+                    walked |= !e.flying(radius);
                 }
             }
             assert!(e.recentres() > 0, "100 s of travel recentred the camera");
+            assert_eq!(
+                walked,
+                radius > 2.0,
+                "variant {variant}: walking mode at R {radius} (room inradius {:.3})",
+                e.cell_inradius(radius)
+            );
         }
     }
     println!("smallest clearance of the eye from the walls: {worst:.4}");

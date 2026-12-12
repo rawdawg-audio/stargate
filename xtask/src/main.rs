@@ -1,6 +1,9 @@
 //! Stargate developer tools. Run `cargo xtask help`.
 
+mod abi;
+mod bench;
 mod fixture;
+mod package;
 mod render;
 
 use std::collections::HashMap;
@@ -59,6 +62,12 @@ const HELP: &str = "cargo xtask <command> [options]
          [--max-bytes N] [--overwrite]
   visual-smoke [--all-scenes] [--out artifacts/visual-smoke] [--width 640] [--height 360] [--seconds 3]
   gpu-smoke    (SG_REQUIRE_GPU=1 makes a missing adapter a failure)
+  still --scene N [--variant N] [--seconds 3] [--audio KIND] [--out FILE] [--<control> VALUE]
+  package [--target TRIPLE] [--out dist] [--no-build]
+  install --from <package dir> [--clap-dir DIR] [--vst3-dir DIR]
+  abi-smoke [--package DIR | --clap FILE --vst3 BUNDLE] [--expect-version X.Y.Z]
+  bench [--width 1280] [--height 720] [--frames 30] [--tier low|medium|high] [--out artifacts/bench]
+  soak [--minutes 30] [--out artifacts/soak]
 ";
 
 fn run(cmd: &str, args: &Args) -> Result<(), String> {
@@ -83,6 +92,11 @@ fn run(cmd: &str, args: &Args) -> Result<(), String> {
         "visual-smoke" => render::visual_smoke(args),
         "gpu-smoke" => render::gpu_smoke(args),
         "still" => render::still(args),
+        "package" => package::package(args),
+        "install" => package::install(args),
+        "abi-smoke" => abi::smoke(args),
+        "bench" => bench::bench(args),
+        "soak" => bench::soak(args),
         "help" | "--help" | "-h" => {
             print!("{HELP}");
             Ok(())

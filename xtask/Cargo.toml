@@ -15,6 +15,11 @@ hound.workspace = true
 png.workspace = true
 sha2.workspace = true
 serde_json.workspace = true
+clack-host.workspace = true
+vst3.workspace = true
+libloading.workspace = true
+wgpu.workspace = true
+stargate-vst3 = { path = "../crates/vst3" }
 
 [lints]
 workspace = true
