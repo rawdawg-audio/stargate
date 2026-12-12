@@ -661,3 +661,52 @@ fn controller_parameters_match_the_schema_and_follow_the_linked_processor() {
     assert!((ParamId::Hue.desc().to_plain(hue) - 77.0).abs() < 1e-9, "the controller sees the processor's automation once linked");
     deactivate(&p);
 }
+
+/// CO-11 / ADR 0005: automation a host recorded against release v0.2.0
+/// (normalized values) and its version-1 sessions mean what they meant.
+#[test]
+fn released_normalized_automation_and_v1_sessions_keep_their_meaning() {
+    let m = load_module();
+    let p = instantiate(&m);
+    let v1 =
+        std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/v1/state-high-index.json")).unwrap();
+    let (_w, s) = stream(&v1);
+    // SAFETY: valid stream objects.
+    unsafe { assert_eq!(p.component.setState(s.as_ptr()), kResultOk) };
+    // SAFETY: as above.
+    let saved = PluginState::from_bytes(&get_state(|s| unsafe { p.component.getState(s) })).unwrap();
+    assert_eq!(saved.params.get(ParamId::Scene), 12.0);
+    assert_eq!(saved.params.get(ParamId::Palette), 7.0);
+    assert_eq!(saved.params.scene(), sg_core::scenes::SceneId::CurvatureWell);
+    assert_eq!(saved.params.get(ParamId::SceneExtension), 0.0);
+    assert_eq!(saved.params.response_profile(), sg_core::params::ResponseProfile::Legacy);
+    assert_eq!(activate(&p, 48_000.0, 64), kResultOk);
+    // Every step of the released Scene (s/12) and Palette (p/7) ranges, as
+    // a host replays it, through the processor's parameter queues.
+    let cases: Vec<(ParamId, f64, f64)> = (0..=12)
+        .map(|s| (ParamId::Scene, s as f64 / 12.0, s as f64))
+        .chain((0..=7).map(|q| (ParamId::Palette, q as f64 / 7.0, q as f64)))
+        .collect();
+    for (id, n, plain) in cases {
+        let queue = ComWrapper::new(Queue { id: id.id(), points: vec![(0, n)] }).to_com_ptr::<IParamValueQueue>().unwrap();
+        let changes = ComWrapper::new(Changes { queues: vec![queue] }).to_com_ptr::<IParameterChanges>().unwrap();
+        let (mut il, mut ir) = (vec![0.25f32; 64], vec![-0.25f32; 64]);
+        let (mut ol, mut or) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+        assert_eq!(process_block(&p.processor, &mut il, &mut ir, ol.as_mut_ptr(), or.as_mut_ptr(), Some(&changes)), kResultOk);
+        assert_eq!(ol, il, "audio stays exact");
+        // SAFETY: as above.
+        let st = PluginState::from_bytes(&get_state(|s| unsafe { p.component.getState(s) })).unwrap();
+        assert_eq!(st.params.get(id), plain, "{id:?} n = {n}");
+        if id == ParamId::Scene {
+            assert_eq!(st.params.scene(), sg_core::scenes::SceneId::ALL[plain as usize], "the released engine at n = {n}");
+        } else {
+            assert_eq!(st.params.palette(), plain as usize);
+        }
+        // The controller's text for the stored value is the released one.
+        let mut text: String128 = [0; 128];
+        // SAFETY: valid pointers.
+        unsafe { assert_eq!(p.controller.getParamStringByValue(id.id(), n, &mut text), kResultOk) };
+        assert_eq!(wstr(&text), id.desc().format_plain(plain));
+    }
+    deactivate(&p);
+}

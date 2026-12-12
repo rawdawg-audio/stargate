@@ -3,9 +3,19 @@
 //! A state document is UTF-8 JSON of at most [`MAX_STATE_BYTES`]:
 //!
 //! ```json
-//! {"format":"stargate-state","version":1,"plugin":"com.leo-aa88.stargate",
+//! {"format":"stargate-state","version":2,"plugin":"com.leo-aa88.stargate",
 //!  "params":{"scene":0,…},"routes":[…],"prefs":{…}}
 //! ```
+//!
+//! Versions (ADR 0005): the writer produces version 2 (32 parameters, the
+//! appended route sources and destinations). Version 1 documents (release
+//! v0.2.0) are read exactly as that release read them — the 24 parameters
+//! it knew, its route keys only (a newer key in a v1 document is rejected,
+//! as v0.2.0 rejected it) — and then given the compatibility values of the
+//! parameters they predate ([`ParamValues::apply_v1_compatibility`]): no
+//! extension engine or palette and the Legacy response, never the defaults
+//! of a new instance. Later versions are refused. Release v0.2.0 refuses
+//! version 2 (one-way compatibility).
 //!
 //! Reading is transactional: the whole document is parsed and validated
 //! (identity, version, types, finite in-range numbers, known route sources
@@ -17,7 +27,7 @@
 //! CLAP and both VST3 streams store the same bytes.
 
 use crate::modulation::{validate_routes, Curve, Dest, Polarity, Route, Source, MAX_ROUTES};
-use crate::params::{ParamId, ParamValues, DESCRIPTORS};
+use crate::params::{ParamId, ParamValues, DESCRIPTORS, LEGACY_PARAM_COUNT};
 use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 use std::fmt;
 
@@ -25,7 +35,10 @@ use std::fmt;
 pub const MAX_STATE_BYTES: usize = 256 * 1024;
 pub const STATE_FORMAT: &str = "stargate-state";
 pub const PRESET_FORMAT: &str = "stargate-preset";
-pub const STATE_VERSION: u64 = 1;
+/// Version written.
+pub const STATE_VERSION: u64 = 2;
+/// Oldest version read (release v0.2.0).
+pub const MIN_STATE_VERSION: u64 = 1;
 /// Preset file extension.
 pub const PRESET_EXTENSION: &str = "stargatepreset";
 /// Longest preset name.
@@ -209,7 +222,7 @@ fn parse(bytes: &[u8]) -> Result<J, StateError> {
     Ok(doc)
 }
 
-fn check_envelope(doc: &J, format: &str) -> Result<(), StateError> {
+fn check_envelope(doc: &J, format: &str) -> Result<u64, StateError> {
     match doc.get("format") {
         Some(J::Str(s)) if s == format => {}
         Some(J::Str(s)) => return Err(StateError::WrongFormat(s.clone())),
@@ -221,19 +234,27 @@ fn check_envelope(doc: &J, format: &str) -> Result<(), StateError> {
         _ => return Err(StateError::WrongPlugin("<missing>".into())),
     }
     match doc.get("version") {
-        Some(J::Num(v)) if *v == STATE_VERSION as f64 => Ok(()),
+        Some(J::Num(v)) if v.fract() == 0.0 && *v >= MIN_STATE_VERSION as f64 && *v <= STATE_VERSION as f64 => Ok(*v as u64),
         Some(J::Num(v)) if *v >= 0.0 && v.fract() == 0.0 => Err(StateError::UnsupportedVersion(*v as u64)),
         _ => Err(StateError::Invalid("`version` must be a non-negative integer".into())),
     }
 }
 
-fn params_from(doc: &J) -> Result<ParamValues, StateError> {
+fn params_from(doc: &J, version: u64) -> Result<ParamValues, StateError> {
     let mut values = ParamValues::default();
+    if version == 1 {
+        values.apply_v1_compatibility();
+    }
     let Some(p) = doc.get("params") else { return Ok(values) };
     let J::Obj(entries) = p else { return Err(StateError::Invalid(format!("`params` is a {}, not an object", p.kind()))) };
     for (key, v) in entries {
-        // Unknown keys are ignored: a newer version may add parameters.
+        // Unknown keys are ignored: a newer version may add parameters. A
+        // version-1 document knows only the first 24 (as release v0.2.0
+        // read it, later keys are unknown to it).
         let Some(id) = ParamId::from_key(key) else { continue };
+        if version == 1 && id.index() >= LEGACY_PARAM_COUNT {
+            continue;
+        }
         let d = id.desc();
         let x = match v {
             J::Num(x) => *x,
@@ -268,7 +289,7 @@ fn num(v: Option<&J>, what: &str) -> Result<f64, StateError> {
     }
 }
 
-fn routes_from(doc: &J) -> Result<Option<Vec<Route>>, StateError> {
+fn routes_from(doc: &J, version: u64) -> Result<Option<Vec<Route>>, StateError> {
     let Some(r) = doc.get("routes") else { return Ok(None) };
     let J::Arr(items) = r else { return Err(StateError::Invalid(format!("`routes` is a {}, not an array", r.kind()))) };
     if items.len() > MAX_ROUTES {
@@ -281,6 +302,9 @@ fn routes_from(doc: &J) -> Result<Option<Vec<Route>>, StateError> {
         }
         let source: Source = enum_from(item.get("source").unwrap_or(&J::Null), "route source")?;
         let dest: Dest = enum_from(item.get("dest").unwrap_or(&J::Null), "route destination")?;
+        if version == 1 && !(source.is_legacy() && dest.is_legacy()) {
+            return Err(StateError::Invalid(format!("route {i}: `{source:?}`/`{dest:?}` does not exist in a version 1 document")));
+        }
         let amount = num(item.get("amount"), "route amount")?;
         let response_s = num(item.get("response_s"), "route response")?;
         let polarity: Polarity = match item.get("polarity") {
@@ -414,11 +438,21 @@ impl PluginState {
     /// Parses and validates a whole document; nothing partial is returned.
     pub fn from_bytes(bytes: &[u8]) -> Result<PluginState, StateError> {
         let doc = parse(bytes)?;
-        check_envelope(&doc, STATE_FORMAT)?;
-        let params = params_from(&doc)?;
-        let routes = routes_from(&doc)?.unwrap_or_else(crate::presets::default_routes);
+        let version = check_envelope(&doc, STATE_FORMAT)?;
+        let params = params_from(&doc, version)?;
+        let routes = routes_from(&doc, version)?.unwrap_or_else(|| default_routes_for(version));
         let prefs = prefs_from(&doc)?;
         Ok(PluginState { params, routes, prefs })
+    }
+}
+
+/// Routes of a document that omits them: release v0.2.0's defaults for a
+/// version-1 document, the current defaults otherwise.
+fn default_routes_for(version: u64) -> Vec<Route> {
+    if version == 1 {
+        crate::presets::legacy_default_routes()
+    } else {
+        crate::presets::default_routes()
     }
 }
 
@@ -455,14 +489,14 @@ impl Preset {
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Preset, StateError> {
         let doc = parse(bytes)?;
-        check_envelope(&doc, PRESET_FORMAT)?;
+        let version = check_envelope(&doc, PRESET_FORMAT)?;
         let name = match doc.get("name") {
             Some(J::Str(s)) => s.trim().to_owned(),
             _ => return Err(StateError::Invalid("preset `name` is missing".into())),
         };
         validate_name(&name)?;
-        let params = params_from(&doc)?;
-        let routes = routes_from(&doc)?.unwrap_or_else(crate::presets::default_routes);
+        let params = params_from(&doc, version)?;
+        let routes = routes_from(&doc, version)?.unwrap_or_else(|| default_routes_for(version));
         // Preferences in a preset file are validated but not applied.
         prefs_from(&doc)?;
         Ok(Preset { name, params, routes })
@@ -492,7 +526,7 @@ mod tests {
         let bad = [
             good.replace("stargate-state", "stargate-preset"),
             good.replace("com.leo-aa88.stargate", "com.leo-aa88.event-horizon"),
-            good.replace("\"version\":1", "\"version\":2"),
+            good.replace("\"version\":2", "\"version\":3"),
             good.replace("\"hue\":215.0", "\"hue\":400.0"),
             good.replace("\"hue\":215.0", "\"hue\":\"blue\""),
             good.replace("\"scene\":0", "\"scene\":0.5"),
@@ -511,10 +545,18 @@ mod tests {
 
     #[test]
     fn missing_fields_default_and_unknown_keys_are_ignored() {
-        let doc = br#"{"format":"stargate-state","version":1,"plugin":"com.leo-aa88.stargate","params":{"hue":10,"future_knob":3},"later":{"x":1}}"#;
+        let doc = br#"{"format":"stargate-state","version":2,"plugin":"com.leo-aa88.stargate","params":{"hue":10,"future_knob":3},"later":{"x":1}}"#;
         let s = PluginState::from_bytes(doc).unwrap();
         assert_eq!(s.params.get(ParamId::Hue), 10.0);
         assert_eq!(s.params.get(ParamId::Zoom), ParamId::Zoom.desc().default);
+        assert_eq!(s.params.get(ParamId::ResponseProfile), ParamId::ResponseProfile.desc().default);
         assert_eq!(s.prefs, Prefs::default());
+        // A version-1 document gets the compatibility values, never the
+        // new-instance defaults, and cannot set a later parameter.
+        let v1 = br#"{"format":"stargate-state","version":1,"plugin":"com.leo-aa88.stargate","params":{"hue":10,"response_profile":3,"scene_extension":2}}"#;
+        let s = PluginState::from_bytes(v1).unwrap();
+        assert_eq!(s.params.get(ParamId::ResponseProfile), 0.0);
+        assert_eq!(s.params.get(ParamId::SceneExtension), 0.0);
+        assert_eq!(s.params.get(ParamId::Saturation), 100.0);
     }
 }

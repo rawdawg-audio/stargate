@@ -101,7 +101,8 @@ fn fs_tile(in: TOut) -> FsOut {
     let n = normalize(in.normal);
     let key = normalize(vec3(-0.4, 0.8, 0.3));
     let diff = max(dot(n, key), 0.0);
-    var base = palette(select(0.25, 0.55, kind == 1 || kind == 2) + 0.08 * f32(kind / 2));
+    // Geometry: tile kind and orientation; depth: distance to the eye.
+    var base = color_at(select(0.25, 0.55, kind == 1 || kind == 2) + 0.08 * f32(kind / 2), in.info.y * 0.5 + f32(kind) * 0.25, length(in.world - F.cam_pos.xyz));
     base = mix(base, palette(0.9), 0.6 * star);
     var col = base * (0.18 + 0.8 * diff) * (0.6 + 0.8 * u_band(2 + kind));
     // Edge glow (density), anti-aliased by the screen-space derivative.

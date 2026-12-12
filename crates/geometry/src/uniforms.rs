@@ -48,10 +48,35 @@ pub struct FrameUniforms {
     /// Engine-specific values. `extra[PROBE_SLOT].x = 1` switches kernels
     /// to probe output (tests only).
     pub extra: [[f32; 4]; EXTRA_SLOTS],
+    // 0.2 additions (ADR 0005), all after the master and reactive gain.
+    /// fast level, dynamics, musical-change envelope, spectral novelty.
+    pub music0: [f32; 4],
+    /// sub attack, bass attack, high attack, register (−1…1).
+    pub music1: [f32; 4],
+    /// chroma confidence, accent, pulse (route), audio speed.
+    pub music2: [f32; 4],
+    /// Twelve pitch-class weights (× confidence).
+    pub chroma: [[f32; 4]; 3],
+    /// Eight peak slots as (log-frequency position, salience) pairs.
+    pub peaks: [[f32; 4]; 4],
+    /// Spectral partition: upper bounds (0…1, increasing) of 20 regions —
+    /// 12 pitch classes then 8 peak slots, sized by their weights.
+    pub spec_bound: [[f32; 4]; 5],
+    /// Palette coordinate of each region.
+    pub spec_coord: [[f32; 4]; 5],
+    /// Colour: 0 classic stops / 1 table, cyclic (0/1), saturation, reverse (±1).
+    pub color0: [f32; 4],
+    /// Colour: phase (cycles), spread, mapping, spectral influence.
+    pub color1: [f32; 4],
+    /// Flow phase (cycles, wrapped), spectral presence, depth falloff
+    /// (1/units, per engine), unused.
+    pub phases: [f32; 4],
+    /// Hue rotation · warmth · saturation, applied after the table lookup.
+    pub color_mat: [[f32; 4]; 4],
 }
 
 /// Size in bytes (also checked against naga in the render crate).
-pub const FRAME_UNIFORMS_SIZE: usize = 4 * 4 * (12 + 4 + 1 + 4 + 4 + EXTRA_SLOTS);
+pub const FRAME_UNIFORMS_SIZE: usize = 4 * 4 * (12 + 4 + 1 + 4 + 4 + EXTRA_SLOTS + 27);
 const _: () = assert!(std::mem::size_of::<FrameUniforms>() == FRAME_UNIFORMS_SIZE);
 const _: () = assert!(FRAME_UNIFORMS_SIZE % 16 == 0);
 

@@ -45,7 +45,8 @@ fn shade(o: Orbit, limit: i32) -> vec3<f32> {
     if (o.escaped > 0.5) {
         let t = fract(o.nu_s * 0.025 * (1.0 + u_complexity()) + 0.15 * u_pitch());
         let k = clamp(o.nu_s / f32(limit), 0.0, 1.0);
-        let base = palette(0.25 + 0.7 * t) * (0.08 + 1.1 * pow(k, 0.6));
+        // Geometry: the orbit trap distance; depth: the escape time.
+        let base = color_at(0.25 + 0.7 * t, o.trap * 3.0, o.nu_s * 0.1) * (0.08 + 1.1 * pow(k, 0.6));
         return base + palette(0.95) * glow * (0.3 + 1.2 * u_band(2));
     }
     // Interior: dark, lit only by the orbit trap.

@@ -47,7 +47,7 @@ fn gpu_frame_ms(
 ) -> Result<(f64, f64), String> {
     let limits = QualityLimits::for_tier(tier);
     let mut p = ParamValues::default();
-    p.set(ParamId::Scene, scene.index() as f64);
+    p.select_scene(scene);
     let mut sim = Simulation::with_params(&p);
     let routes = sg_core::presets::default_routes();
     let prefs = Prefs::default();
@@ -181,7 +181,7 @@ pub fn soak(args: &crate::Args) -> Result<(), String> {
         let scene = SceneId::ALL[scene_i % SceneId::ALL.len()];
         let variant = (scene_i / SceneId::ALL.len()) % scene.variant_count();
         let mut p = ParamValues::default();
-        p.set(ParamId::Scene, scene.index() as f64);
+        p.select_scene(scene);
         p.set(ParamId::Variant, variant as f64);
         p.set(ParamId::Seed, (scene_i % 65_536) as f64);
         let mut sim = Simulation::with_params(&p);

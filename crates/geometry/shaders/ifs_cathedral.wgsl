@@ -120,7 +120,8 @@ fn fs_main(in: VsFull) -> FsOut {
         ao = clamp(1.0 - 5.0 * ao, 0.0, 1.0);
         // Smooth in the orbit trap (a fract() here made hard colour bands
         // that aliased).
-        let stone = palette(0.18 + 0.55 * (0.5 + 0.5 * sin(TAU * (trap * 0.35 + 0.1 * u_centroid()))));
+        // Geometry: smooth orbit-trap bands; depth: ray length.
+        let stone = color_at(0.18 + 0.55 * (0.5 + 0.5 * sin(TAU * (trap * 0.35 + 0.1 * u_centroid()))), trap * 0.35, t);
         col = stone * (0.08 + 0.9 * diff + 0.5 * lamp) * ao;
         // Gilded edges catch the high bands.
         let edge = pow(1.0 - lamp, 4.0);

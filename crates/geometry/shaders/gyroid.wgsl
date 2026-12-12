@@ -130,7 +130,8 @@ fn fs_main(in: VsFull) -> FsOut {
         let back = max(dot(n, -key), 0.0);
         let rim = pow(1.0 - abs(dot(n, rd)), 3.0);
         // The two labyrinths the surface separates get their own colours.
-        let base = palette(select(0.3, 0.7, side > 0.0) + 0.1 * u_centroid());
+        // Geometry: periodic coordinate along the cells; depth: ray length.
+        let base = color_at(select(0.3, 0.7, side > 0.0) + 0.1 * u_centroid(), dot(q, vec3(0.13, 0.21, 0.08)), dist);
         // Occlusion from the field itself: how much room there is in front
         // of the wall (bounded by the same Lipschitz constant).
         let room = wall(q + n * 0.35) / (0.35 * lip(q, 0.35));

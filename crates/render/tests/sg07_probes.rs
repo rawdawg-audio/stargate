@@ -115,7 +115,7 @@ fn walking_through_the_doorway_is_seamless_while_the_camera_jumps_by_the_holonom
     let (w, h) = (96u32, 54u32);
     for variant in 0..2 {
         let mut p = ParamValues::default();
-        p.set(ParamId::Scene, SceneId::ImpossibleCathedral.index() as f64);
+        p.select_scene(SceneId::ImpossibleCathedral);
         p.set(ParamId::Variant, variant as f64);
         // Walk slowly forwards: the seeded start lies a little before the doorway.
         p.set(ParamId::Travel, 0.3);

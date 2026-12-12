@@ -48,7 +48,8 @@ fn vs_trail(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32, @l
     let hue = fract(0.15 + 0.35 * fract(id * 0.6180339) + 0.45 * speed + 0.1 * u_centroid());
     let fade = pow(clamp(1.0 - age, 0.0, 1.0), 1.5);
     let depth_dim = clamp(1.6 / cs.w, 0.35, 1.4);
-    o.color = palette(hue) * F.extra[0].x * fade * depth_dim * (0.35 + 0.9 * u_band(1) + 0.6 * u_rms());
+    // Geometry: the particle's identity; depth: clip-space w.
+    o.color = color_at(hue, fract(id * 0.6180339), cs.w) * F.extra[0].x * fade * depth_dim * (0.35 + 0.9 * u_band(1) + 0.6 * u_rms());
     return o;
 }
 

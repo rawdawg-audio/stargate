@@ -24,7 +24,7 @@ pub fn gpu() -> Option<Arc<GpuContext>> {
 /// A visual state for `scene`/`variant` after `seconds` of the given input.
 pub fn state(scene: SceneId, variant: usize, frame: Option<FeatureFrame>, seconds: f64, set: &[(ParamId, f64)]) -> VisualState {
     let mut p = ParamValues::default();
-    p.set(ParamId::Scene, scene.index() as f64);
+    p.select_scene(scene);
     p.set(ParamId::Variant, variant as f64);
     for (id, v) in set {
         p.set(*id, *v);

@@ -69,7 +69,8 @@ fn fs_surface(in: SOut, @builtin(front_facing) front: bool) -> FsOut {
     let gu = abs(fract(in.uv.x * 24.0) - 0.5);
     let gv = abs(fract(in.uv.y * 8.0) - 0.5);
     let grid = smoothstep(0.42, 0.5, max(gu, gv));
-    let base = palette(0.2 + 0.7 * fract(in.uv.x + 0.1 * u_centroid()));
+    // Geometry: across the strip (v); depth: distance from the eye.
+    let base = color_at(0.2 + 0.7 * fract(in.uv.x + 0.1 * u_centroid()), in.uv.y, length(in.world - F.cam_pos.xyz));
     let side_tint = select(0.75, 1.0, front);
     var col = base * (0.12 + 0.9 * diff) * side_tint * (0.6 + 0.7 * u_band(3));
     col = col + palette(0.95) * grid * (0.25 + 0.9 * u_band(5)) + palette(0.8) * rim * 0.5;

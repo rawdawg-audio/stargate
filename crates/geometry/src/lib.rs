@@ -1,4 +1,4 @@
-//! Stargate geometry: the mathematics of the 13 engines on the CPU
+//! Stargate geometry: the mathematics of the 15 engines on the CPU
 //! (reference implementations used by tests and by the engines' own state)
 //! and their WGSL kernels.
 //!
@@ -45,6 +45,7 @@ pub fn kernel(scene: SceneId) -> Option<&'static str> {
         SceneId::GyroidOcean => include_str!("../shaders/gyroid.wgsl"),
         SceneId::Quasicrystal => include_str!("../shaders/quasicrystal.wgsl"),
         SceneId::CurvatureWell => include_str!("../shaders/curvature_well.wgsl"),
+        SceneId::KaleidoscopicInfinity | SceneId::CosmicOdyssey => return None,
     })
 }
 

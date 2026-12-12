@@ -104,7 +104,8 @@ fn sky(d: vec3<f32>, side: f32) -> vec3<f32> {
     let hue0 = select(0.1, 0.6, side > 0.5);
     // Nebula: two octaves of direction noise, lit by the low/mid bands.
     let n = 0.65 * vnoise3(d * 3.0 + side * 7.3) + 0.35 * vnoise3(d * 7.0 - side * 3.1);
-    var col = palette(hue0 + 0.3 * n) * pow(n, 2.2) * (0.25 + 0.9 * u_band(1) + 0.5 * u_band(2));
+    // Geometry: sky direction (azimuth); depth: the nebula noise as optical depth.
+    var col = color_at(hue0 + 0.3 * n, atan2(d.z, d.x) / TAU + 0.5 + 0.2 * d.y, 8.0 * n) * pow(n, 2.2) * (0.25 + 0.9 * u_band(1) + 0.5 * u_band(2));
     // Stars on a direction grid (density control); high bands sparkle.
     let g = d * 90.0;
     let cell = floor(g);

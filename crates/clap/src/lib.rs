@@ -530,6 +530,7 @@ fn module_of(group: Group) -> &'static [u8] {
         Group::Motion => b"Motion",
         Group::Geometry => b"Geometry",
         Group::Look => b"Look",
+        Group::Color => b"Colour",
         Group::Utility => b"",
     }
 }

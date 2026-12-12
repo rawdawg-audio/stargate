@@ -127,7 +127,8 @@ fn fs_main(in: VsFull) -> FsOut {
         let n = normalize(vec3(g1, g2, g3) + vec3(1.0e-6));
         let facing = abs(n.z);
         let turns = s / (TAU * R);
-        let base = palette(0.25 + 0.7 * fract(h.id + 0.1 * u_centroid()));
+        // Geometry: position along the fibre; depth: geodesic distance s.
+        let base = color_at(0.25 + 0.7 * fract(h.id + 0.1 * u_centroid()), h.along, s);
         // Bands flowing along each fibre (its own great-circle angle).
         let flow = 0.55 + 0.45 * sin(TAU * (h.along * 6.0 - F.time.x * 0.15 * (0.3 + u_ctrl_motion())));
         col = base * (0.2 + 0.9 * facing) * (0.6 + 0.8 * u_band(3)) * flow;

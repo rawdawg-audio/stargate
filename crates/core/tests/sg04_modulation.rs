@@ -129,10 +129,17 @@ fn route_step_responses_follow_the_exponential_at_30_and_60_fps() {
     }
 }
 
+/// The release v0.2.0 smoothing contract (SG-04) is the Legacy profile.
+fn legacy() -> ParamValues {
+    let mut p = ParamValues::default();
+    p.set(ParamId::ResponseProfile, 0.0);
+    p
+}
+
 #[test]
 fn feature_smoothing_uses_attack_and_release_in_seconds_not_frames() {
     // The same simulated second at 30 and 60 fps gives the same value.
-    let mut p = ParamValues::default();
+    let mut p = legacy();
     p.set(ParamId::Responsiveness, 2.5);
     let loud = live_frame(-6.0, [-6.0; 7]);
     let at = |fps: f64| {
@@ -236,7 +243,7 @@ fn host_events_at_the_same_frame_apply_in_order_and_the_simulation_sees_the_last
 
 #[test]
 fn losing_input_decays_smoothly_without_a_jump() {
-    let mut p = ParamValues::default();
+    let mut p = legacy();
     p.set(ParamId::AudioAmount, 100.0);
     let routes = sg_core::presets::default_routes();
     let mut sim = Simulation::with_params(&p);

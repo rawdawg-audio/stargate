@@ -131,8 +131,9 @@ pub fn render_cmd(args: &crate::Args) -> Result<(), String> {
     };
     let mut params = params;
     if let Some(scene) = args.get("scene") {
-        let id: usize = scene.parse().map_err(|_| format!("--scene {scene}: expected 0..12"))?;
-        params.set(ParamId::Scene, id as f64);
+        let id: usize = scene.parse().map_err(|_| format!("--scene {scene}: expected 0..14"))?;
+        let s = SceneId::from_index(id).ok_or_else(|| format!("--scene {scene}: expected 0..14"))?;
+        params.select_scene(s);
         params.set(ParamId::Variant, args.num("variant", 0.0)?);
     }
     let (rate, left, right) = fixture::read_wav(&input)?;
@@ -229,7 +230,7 @@ pub fn visual_smoke(args: &crate::Args) -> Result<(), String> {
     for s in SceneId::ALL {
         for v in 0..s.variant_count() {
             let mut p = ParamValues::default();
-            p.set(ParamId::Scene, s.index() as f64);
+            p.select_scene(s);
             p.set(ParamId::Variant, v as f64);
             setups.push((format!("{} — {}", s.name(), s.info().variants[v]), p, sg_core::presets::default_routes()));
         }
@@ -343,7 +344,7 @@ pub fn gpu_smoke(_args: &crate::Args) -> Result<(), String> {
         match r.prepare(s) {
             Ok(()) => {
                 let mut p = ParamValues::default();
-                p.set(ParamId::Scene, s.index() as f64);
+                p.select_scene(s);
                 let mut sim = sg_core::sim::Simulation::with_params(&p);
                 let vs = sim.step(&sg_core::sim::StepInput {
                     params: &p,
@@ -400,7 +401,7 @@ pub fn still(args: &crate::Args) -> Result<(), String> {
         None => (ParamValues::default(), sg_core::presets::default_routes()),
     };
     if args.get("preset").is_none() {
-        params.set(ParamId::Scene, scene);
+        params.select_scene(SceneId::from_index(scene as usize).ok_or_else(|| format!("--scene {scene}: expected 0..14"))?);
         params.set(ParamId::Variant, variant);
     }
     for (k, v) in [

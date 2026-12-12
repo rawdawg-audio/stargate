@@ -10,9 +10,15 @@ use crate::params::{ParamId, ParamValues};
 use crate::scenes::SceneId;
 use crate::state::Preset;
 
-/// The default routes (TDD §4 "suggested default mapping"), used by the
-/// initial state and by documents that omit `routes`.
+/// The default routes of a new instance and of version-2 documents that
+/// omit `routes`.
 pub fn default_routes() -> Vec<Route> {
+    legacy_default_routes()
+}
+
+/// The default routes of release v0.2.0 (TDD §4 "suggested default
+/// mapping"): what a version-1 document without `routes` meant.
+pub fn legacy_default_routes() -> Vec<Route> {
     vec![
         Route::new(Source::Sub, Dest::Scale, 0.30, 1.5),
         Route::new(Source::LowMid, Dest::Density, 0.35, 1.0),
@@ -40,7 +46,7 @@ pub struct FactoryPreset {
 impl FactoryPreset {
     pub fn values(&self) -> ParamValues {
         let mut v = ParamValues::default();
-        v.set(ParamId::Scene, self.scene.index() as f64);
+        v.select_scene(self.scene);
         v.set(ParamId::Variant, self.variant as f64);
         for (id, x) in self.set {
             v.set(*id, *x);
@@ -361,7 +367,8 @@ mod tests {
 
     #[test]
     fn every_engine_has_a_preset_and_routes_are_valid() {
-        for s in SceneId::ALL {
+        // PENDING(0.2 engines): every engine of the catalogue once 13 and 14 exist.
+        for s in SceneId::ALL.iter().copied().filter(|s| !s.is_extension()) {
             assert!(FACTORY.iter().any(|p| p.scene == s), "{s:?} has no preset");
         }
         for p in FACTORY.iter() {

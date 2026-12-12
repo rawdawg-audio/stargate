@@ -288,7 +288,8 @@ fn fs_main(in: VsFull) -> FsOut {
         // doorway, where the height jumps by exactly one rise).
         let fh = floor_h(p);
         let level = 0.5 - 0.5 * cos(TAU * fh / max(rise(), 1.0));
-        var base = palette(0.25 + 0.5 * level);
+        // Geometry: the floor level around the loop; depth: ray length.
+        var base = color_at(0.25 + 0.5 * level, fh / max(rise(), 1.0) * 0.25 + 0.05 * p.x, t);
         if (sd.mat == 3.0) {
             base = palette(0.7 + 0.2 * level);
         }

@@ -24,7 +24,7 @@ fn ribbon_centre(b: i32) -> f32 {
 // The artwork on the planes at transverse coordinate u (periodic, 0…1) and
 // longitudinal coordinate v (along the travel axis). `contrast` fades the
 // slit pattern where it would alias.
-fn artwork(u_in: f32, v: f32, contrast: f32, radial: bool) -> vec3<f32> {
+fn artwork(u_in: f32, v: f32, contrast: f32, radial: bool, depth: f32) -> vec3<f32> {
     var u = u_in;
     // Symmetry folds the planes into mirrored repetitions.
     let reps = 1.0 + floor(u_symmetry() * 4.0 + 0.5);
@@ -49,7 +49,8 @@ fn artwork(u_in: f32, v: f32, contrast: f32, radial: bool) -> vec3<f32> {
         let phase = 0.5 + 0.5 * cos(TAU * (v / period + 0.13 * f32(b)));
         let slits = mix(0.55, pow(phase, 6.0), contrast);
         let energy = 0.10 + 1.6 * lvl;
-        let tint = palette(0.30 + 0.62 * f32(b) / 6.0 + 0.18 * (u_centroid() - 0.5));
+        // Geometry: across the ribbons (u); depth: distance to the light plane.
+        let tint = color_at(0.30 + 0.62 * f32(b) / 6.0 + 0.18 * (u_centroid() - 0.5), u, depth);
         col = col + tint * energy * prof * slits;
     }
     // A faint field of fine slits between the ribbons.
@@ -98,7 +99,7 @@ fn fs_main(in: VsFull) -> FsOut {
         if (k >= n) { break; }
         let s = f32(k) / f32(n);
         let v = z + travel - streak * s;
-        acc = acc + artwork(u, v, contrast, radial) * (1.0 - 0.6 * s);
+        acc = acc + artwork(u, v, contrast, radial, z) * (1.0 - 0.6 * s);
     }
     acc = acc / f32(n) * 1.8;
     // Depth fog toward the horizon.
