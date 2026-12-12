@@ -21,7 +21,9 @@ that would run it. The gate-by-gate status is [acceptance.md](acceptance.md); th
 * **W**: the same machine's native Windows 11, test executables cross-built for `x86_64-pc-windows-gnu` and run
   through WSL interop: NVIDIA GeForce RTX 3050 Laptop (DX12/Vulkan), Intel UHD, WARP. Not an MSVC build.
 * **CI** (`.github/workflows/ci.yml`): Ubuntu 22.04 with Xvfb and llvmpipe, Windows Server 2022 with WARP;
-  `SG_REQUIRE_DISPLAY=1`, `SG_REQUIRE_GPU=1`. Not yet run: the repository has not been pushed.
+  `SG_REQUIRE_DISPLAY=1`, `SG_REQUIRE_GPU=1`. First run (48947510525, 2026-12-12): Ubuntu and the audit job
+  passed; Windows failed on WARP (a shader's first-run compilation tripped the D3D12 watchdog, see SG-11) and was
+  fixed.
 
 ## Reproducing
 

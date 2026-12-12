@@ -47,3 +47,54 @@ fn shader_loops_have_constant_upper_bounds() {
         assert!(!src.contains("loop {") && !src.contains("while "), "{}: unbounded loop construct", s.name());
     }
 }
+
+fn block_calls(b: &naga::Block, out: &mut Vec<naga::Handle<naga::Function>>) {
+    for s in b.iter() {
+        match s {
+            naga::Statement::Call { function, .. } => out.push(*function),
+            naga::Statement::Block(x) => block_calls(x, out),
+            naga::Statement::If { accept, reject, .. } => {
+                block_calls(accept, out);
+                block_calls(reject, out);
+            }
+            naga::Statement::Loop { body, continuing, .. } => {
+                block_calls(body, out);
+                block_calls(continuing, out);
+            }
+            naga::Statement::Switch { cases, .. } => cases.iter().for_each(|c| block_calls(&c.body, out)),
+            _ => {}
+        }
+    }
+}
+
+/// IR expressions of a function once every call is inlined, as HLSL
+/// compilers do. Loops count once: naga emits them with a runtime bound, so
+/// they are not unrolled.
+fn inlined_size(m: &naga::Module, f: &naga::Function) -> usize {
+    let mut calls = Vec::new();
+    block_calls(&f.body, &mut calls);
+    f.expressions.len() + calls.iter().map(|h| inlined_size(m, &m.functions[*h])).sum::<usize>()
+}
+
+/// Each kernel stays small once inlined. WARP (and some drivers) compile a
+/// shader the first time it runs, on the GPU timeline: a kernel that
+/// inlined its distance function eight times (5 365 expressions) took
+/// 0.5 s on its first frame here and, on a slower CI runner, past the
+/// D3D12 watchdog, which reset the adapter. Today's largest is ≈ 2 700.
+#[test]
+fn kernels_stay_small_after_inlining() {
+    const BUDGET: usize = 4000;
+    let mut largest = (0, String::new());
+    for s in SceneId::ALL {
+        let Some(src) = sg_geometry::shader_source(s) else { continue };
+        let module = sg_render::validate_wgsl(&src).unwrap();
+        for ep in &module.entry_points {
+            let n = inlined_size(&module, &ep.function);
+            if n > largest.0 {
+                largest = (n, format!("{} {}", s.name(), ep.name));
+            }
+            assert!(n <= BUDGET, "{} `{}`: {n} expressions after inlining (budget {BUDGET})", s.name(), ep.name);
+        }
+    }
+    println!("largest kernel after inlining: {} expressions ({})", largest.0, largest.1);
+}

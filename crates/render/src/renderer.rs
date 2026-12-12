@@ -801,7 +801,13 @@ pub fn read_texture(gpu: &GpuContext, texture: &wgpu::Texture, width: u32, heigh
         let _ = tx.send(r);
     });
     gpu.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| GpuError::Validation(e.to_string()))?;
-    rx.recv().map_err(|e| GpuError::Validation(e.to_string()))?.map_err(|e| GpuError::Validation(e.to_string()))?;
+    let mapped = rx.recv().map_err(|e| GpuError::Validation(e.to_string()))?;
+    if let Err(e) = mapped {
+        // A failed map is usually the symptom: report the device's own error
+        // (a lost device and its reason) when it recorded one.
+        gpu.check()?;
+        return Err(GpuError::Validation(format!("mapping the readback buffer failed: {e}")));
+    }
     let view = buffer.slice(..).get_mapped_range().map_err(|e| GpuError::Validation(e.to_string()))?;
     let bytes: &[u8] = &view;
     let mut out = Vec::with_capacity((row * height) as usize);

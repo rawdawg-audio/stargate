@@ -163,13 +163,40 @@ fn sdf(p: vec3<f32>) -> Sd {
     return o;
 }
 
-fn normal_at(p: vec3<f32>) -> vec3<f32> {
+// The surface normal (tetrahedral gradient, four samples) and the room in
+// front of the surface (one sample along that normal), from one loop: HLSL
+// compilers inline every call, and loops are not unrolled, so the distance
+// function is compiled once here instead of seven times. (Seven inlined
+// copies made the first frame on WARP take long enough, on a slow machine,
+// to trip the D3D12 watchdog and reset the adapter.)
+struct Shade {
+    n: vec3<f32>,
+    room: f32,
+};
+
+fn shade_samples(p: vec3<f32>) -> Shade {
     let e = 0.003;
-    return normalize(vec3(
-        sdf(p + vec3(e, 0.0, 0.0)).d - sdf(p - vec3(e, 0.0, 0.0)).d,
-        sdf(p + vec3(0.0, e, 0.0)).d - sdf(p - vec3(0.0, e, 0.0)).d,
-        sdf(p + vec3(0.0, 0.0, e)).d - sdf(p - vec3(0.0, 0.0, e)).d,
-    ));
+    var grad = vec3(0.0);
+    var room = 0.0;
+    for (var j = 0; j < 5; j = j + 1) {
+        var k = vec3(0.0);
+        if (j == 0) { k = vec3(1.0, -1.0, -1.0); }
+        if (j == 1) { k = vec3(-1.0, -1.0, 1.0); }
+        if (j == 2) { k = vec3(-1.0, 1.0, -1.0); }
+        if (j == 3) { k = vec3(1.0, 1.0, 1.0); }
+        let n_now = normalize(grad + vec3(0.0, 1.0e-6, 0.0));
+        let q = select(p + n_now * 0.35, p + k * e, j < 4);
+        let d = sdf(q).d;
+        if (j < 4) {
+            grad = grad + k * d;
+        } else {
+            room = d;
+        }
+    }
+    var o: Shade;
+    o.n = normalize(grad + vec3(0.0, 1.0e-6, 0.0));
+    o.room = room;
+    return o;
 }
 
 struct Crossing {
@@ -252,7 +279,8 @@ fn fs_main(in: VsFull) -> FsOut {
     // Sky above, darkness below (the courtyard abyss).
     var col = mix(F.palette[0].rgb * 0.15, F.palette[1].rgb * 0.55, smoothstep(-0.6, 0.6, d.y));
     if (hit) {
-        let n = normal_at(p);
+        let sh = shade_samples(p);
+        let n = sh.n;
         let key = normalize(vec3(-0.35, 0.85, 0.4));
         let diff = max(dot(n, key), 0.0);
         let amb = 0.25 + 0.2 * n.y;
@@ -267,7 +295,7 @@ fn fs_main(in: VsFull) -> FsOut {
         if (sd.mat == 1.0 || sd.mat == 4.0) {
             base = base * 0.65;
         }
-        let ao = 0.45 + 0.55 * clamp(sdf(p + n * 0.35).d / 0.35, 0.0, 1.0);
+        let ao = 0.45 + 0.55 * clamp(sh.room / 0.35, 0.0, 1.0);
         col = base * (amb + 0.9 * diff) * ao * (0.7 + 0.6 * u_band(2));
         // Step nosings glow with the high bands: a thin band on each tread
         // at its front edge (in world units along the flight).
