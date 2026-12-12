@@ -110,6 +110,7 @@ pub struct Renderer {
     acc_index: usize,
     feedback_valid: bool,
     last_epoch: Option<u64>,
+    probe: bool,
 }
 
 impl std::fmt::Debug for Renderer {
@@ -276,6 +277,7 @@ impl Renderer {
             acc_index: 0,
             feedback_valid: false,
             last_epoch: None,
+            probe: false,
         })
     }
 
@@ -382,6 +384,12 @@ impl Renderer {
             return Err(format!("{}: {e}", scene.name()));
         }
         Ok(EnginePipelines { passes })
+    }
+
+    /// Switches the kernels to probe output (raw geometric quantities in the
+    /// HDR target; tests only).
+    pub fn set_probe(&mut self, on: bool) {
+        self.probe = on;
     }
 
     /// Drops the accumulated feedback (scene reset, resize, pause reset).
@@ -533,7 +541,11 @@ impl Renderer {
             if let Some(engine) = driver.engine() {
                 self.upload_slots(engine, key);
             }
-            self.gpu.queue.write_buffer(&self.frame_buf, 0, bytemuck::bytes_of(driver.uniforms()));
+            let mut u = *driver.uniforms();
+            if self.probe {
+                u.extra[sg_geometry::uniforms::PROBE_SLOT][0] = 1.0;
+            }
+            self.gpu.queue.write_buffer(&self.frame_buf, 0, bytemuck::bytes_of(&u));
             self.driver = driver;
         }
         {

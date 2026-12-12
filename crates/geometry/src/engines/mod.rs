@@ -7,11 +7,15 @@
 //! frozen. Positions that would grow forever are wrapped by the scene's own
 //! period or recentred by an isometry of the space.
 
+use crate::math::{add3, cross, dot3, norm3, scale3, sub3, M4, V3};
 use crate::uniforms::FrameUniforms;
 use sg_core::scenes::SceneId;
 use sg_core::sim::VisualState;
 use sg_core::state::Quality;
 
+pub mod bulb;
+pub mod cathedral;
+pub mod julia;
 pub mod slit_gate;
 
 /// Hard per-tier budgets (TDD §5.1). Engines may use less, never more.
@@ -140,8 +144,44 @@ pub fn create(scene: SceneId, variant: usize, seed: u32) -> Option<Box<dyn Engin
     let variant = scene.clamp_variant(variant);
     Some(match scene {
         SceneId::SlitGate => Box::new(slit_gate::SlitGate::new(variant, seed)),
+        SceneId::JuliaAbyss => Box::new(julia::Julia::new(variant, seed)),
+        SceneId::Mandelbulb => Box::new(bulb::Bulb::new(variant, seed)),
+        SceneId::IfsCathedral => Box::new(cathedral::Cathedral::new(variant, seed)),
         _ => return None,
     })
+}
+
+/// A look-at camera: returns the eye and the frame (right, up, forward) as
+/// the columns of a 4×4 matrix for `FrameUniforms::cam`.
+pub fn look_at(eye: V3, target: V3, roll: f64) -> (V3, M4) {
+    let f = norm3(sub3(target, eye));
+    let mut up = [0.0, 1.0, 0.0];
+    if dot3(f, up).abs() > 0.99 {
+        up = [0.0, 0.0, 1.0];
+    }
+    let r0 = norm3(cross(f, up));
+    let u0 = cross(r0, f);
+    let (s, c) = roll.sin_cos();
+    let r = add3(scale3(r0, c), scale3(u0, s));
+    let u = add3(scale3(u0, c), scale3(r0, -s));
+    let mut m = [[0.0; 4]; 4];
+    m[0] = [r[0], r[1], r[2], 0.0];
+    m[1] = [u[0], u[1], u[2], 0.0];
+    m[2] = [f[0], f[1], f[2], 0.0];
+    m[3] = [0.0, 0.0, 0.0, 1.0];
+    (eye, m)
+}
+
+/// An eye on a sphere around `target` at `yaw`/`pitch` (radians).
+pub fn orbit(target: V3, dist: f64, yaw: f64, pitch: f64) -> V3 {
+    let p = pitch.clamp(-1.45, 1.45);
+    add3(target, [dist * p.cos() * yaw.sin(), dist * p.sin(), dist * p.cos() * yaw.cos()])
+}
+
+/// Writes a Euclidean camera into the uniforms.
+pub fn set_camera(u: &mut FrameUniforms, eye: V3, frame: &M4) {
+    u.cam_pos = [eye[0] as f32, eye[1] as f32, eye[2] as f32, 1.0];
+    u.cam = crate::math::to_f32_m4(frame);
 }
 
 /// Splits a seed into a deterministic stream of values in [0, 1).

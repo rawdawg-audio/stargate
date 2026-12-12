@@ -7,6 +7,8 @@ use bytemuck::{Pod, Zeroable};
 
 /// Number of engine-specific `vec4` slots.
 pub const EXTRA_SLOTS: usize = 16;
+/// Slot reserved for the probe switch.
+pub const PROBE_SLOT: usize = 15;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable, PartialEq)]
@@ -43,7 +45,8 @@ pub struct FrameUniforms {
     pub cam: [[f32; 4]; 4],
     /// Engine 4×4 (4D rotation, portal transform, …), column-major.
     pub aux: [[f32; 4]; 4],
-    /// Engine-specific values.
+    /// Engine-specific values. `extra[PROBE_SLOT].x = 1` switches kernels
+    /// to probe output (tests only).
     pub extra: [[f32; 4]; EXTRA_SLOTS],
 }
 

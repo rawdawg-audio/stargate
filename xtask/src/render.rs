@@ -379,3 +379,77 @@ pub fn gpu_smoke(_args: &crate::Args) -> Result<(), String> {
         Err(format!("{} engine(s) without a working kernel: {}", missing.len(), missing.join(", ")))
     }
 }
+
+/// `cargo xtask still --scene N [--variant V] [--audio KIND] [--seconds S] --out FILE`:
+/// the last frame of a short headless render (development aid).
+pub fn still(args: &crate::Args) -> Result<(), String> {
+    let scene: f64 = args.num("scene", 0.0)?;
+    let variant: f64 = args.num("variant", 0.0)?;
+    let seconds: f64 = args.num("seconds", 3.0)?;
+    let width: u32 = args.num("width", 960)?;
+    let height: u32 = args.num("height", 540)?;
+    let out = PathBuf::from(args.req("out")?);
+    let kind = args.get("audio").unwrap_or("drone".into());
+    let quality = quality_of(&args.get("quality").unwrap_or("high".into()))?;
+    let (left, right) = fixture::synth(&kind, seconds, 48_000)?;
+    let (mut params, routes) = match args.get("preset") {
+        Some(name) => {
+            let p = sg_core::presets::find(&name).ok_or_else(|| format!("no preset `{name}`"))?;
+            (p.values(), (p.routes)())
+        }
+        None => (ParamValues::default(), sg_core::presets::default_routes()),
+    };
+    if args.get("preset").is_none() {
+        params.set(ParamId::Scene, scene);
+        params.set(ParamId::Variant, variant);
+    }
+    for (k, v) in [
+        ("travel", ParamId::Travel),
+        ("scale", ParamId::Scale),
+        ("curvature", ParamId::CurvatureRadius),
+        ("detail", ParamId::Detail),
+        ("zoom", ParamId::Zoom),
+        ("density", ParamId::Density),
+        ("symmetry", ParamId::Symmetry),
+        ("deformation", ParamId::Deformation),
+        ("dimrot", ParamId::DimensionRotation),
+        ("seed", ParamId::Seed),
+    ] {
+        if let Some(x) = args.get(k) {
+            params.set(v, x.parse().map_err(|_| format!("--{k}"))?);
+        }
+    }
+    let gpu = Arc::new(GpuContext::headless().map_err(|e| e.to_string())?);
+    let mut r = Renderer::new(gpu).map_err(|e| e.to_string())?;
+    let opts = OfflineOptions {
+        width,
+        height,
+        fps: 30,
+        seconds,
+        params,
+        routes,
+        prefs: Prefs { quality, ..Prefs::default() },
+        events: Vec::new(),
+    };
+    let total = opts.validate(&OfflineAudio { rate: 48_000, left: left.clone(), right: right.clone() }).map_err(|e| e.to_string())?;
+    let mut last = Vec::new();
+    let t = std::time::Instant::now();
+    offline::render(&mut r, &OfflineAudio { rate: 48_000, left, right }, &opts, |rec, px| {
+        if rec.index + 1 == total {
+            last = px.to_vec();
+        }
+        Ok(())
+    })
+    .map_err(|e| e.to_string())?;
+    write_png(&out, width, height, &last)?;
+    let st = stats(width, height, &last);
+    println!(
+        "{}: luma {:.1} edges {:.3} colours {} ({:.1} ms/frame)",
+        out.display(),
+        st.mean_luma,
+        st.edge_density,
+        st.distinct_colours,
+        t.elapsed().as_secs_f64() * 1000.0 / total as f64
+    );
+    Ok(())
+}

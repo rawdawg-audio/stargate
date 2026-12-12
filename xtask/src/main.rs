@@ -82,6 +82,7 @@ fn run(cmd: &str, args: &Args) -> Result<(), String> {
         "render" => render::render_cmd(args),
         "visual-smoke" => render::visual_smoke(args),
         "gpu-smoke" => render::gpu_smoke(args),
+        "still" => render::still(args),
         "help" | "--help" | "-h" => {
             print!("{HELP}");
             Ok(())

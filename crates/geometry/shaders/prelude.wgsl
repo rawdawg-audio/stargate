@@ -148,3 +148,31 @@ fn vs_fullscreen(@builtin(vertex_index) i: u32) -> VsFull {
     o.pos = vec4(p[i], 0.0, 1.0);
     return o;
 }
+
+// Euclidean pinhole camera: `cam_pos.xyz` is the eye, the columns of `cam`
+// are right, up and forward; the zoom control sets the focal length.
+struct Ray {
+    ro: vec3<f32>,
+    rd: vec3<f32>,
+};
+
+fn camera_ray(frag: vec4<f32>) -> Ray {
+    let p = screen_uv(frag);
+    let focal = 1.6 * max(u_zoom(), 0.05);
+    var r: Ray;
+    r.ro = F.cam_pos.xyz;
+    r.rd = normalize(F.cam[0].xyz * p.x + F.cam[1].xyz * p.y + F.cam[2].xyz * focal);
+    return r;
+}
+
+// Probe mode (tests only): kernels write raw geometric quantities instead
+// of colour, so GPU results can be compared with the CPU reference.
+fn probe_on() -> bool {
+    return F.extra[15].x > 0.5;
+}
+
+// Soft exponential fog toward the palette's darkest stop.
+fn fog_mix(c: vec3<f32>, dist: f32, density: f32) -> vec3<f32> {
+    let k = exp(-max(dist, 0.0) * density);
+    return mix(F.palette[0].rgb * 0.6, c, k);
+}

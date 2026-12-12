@@ -39,7 +39,7 @@ fn shader_loops_have_constant_upper_bounds() {
         let Some(src) = sg_geometry::kernel(s) else { continue };
         for line in src.lines().filter(|l| l.trim_start().starts_with("for ")) {
             let cond = line.split(';').nth(1).unwrap_or("");
-            let bound = cond.split('<').nth(1).unwrap_or("").trim().trim_end_matches(';');
+            let bound = cond.split('<').nth(1).unwrap_or("").trim_start_matches('=').trim().trim_end_matches(';');
             let literal = bound.chars().next().is_some_and(|c| c.is_ascii_digit())
                 || bound.chars().all(|c| c.is_ascii_uppercase() || c == '_' || c.is_ascii_digit());
             assert!(literal, "{}: loop without a constant bound: `{}`", s.name(), line.trim());
