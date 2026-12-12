@@ -14,6 +14,13 @@
 // extra[0]: k (cell frequency), c (level), t (half thickness)
 // extra[1]: kind (0 G, 1 P, 2 D, 3 helicoid), steps, max distance (cells), hit tolerance
 // extra[2]: helicoid radius R, helicoid a, hit tolerance growth per cell
+// extra[3]: ribbon axis (cell coordinates, unit)
+//
+// Material (0.2, artistic, never geometry): iridescent walls, ribbons of
+// light travelling along the ribbon axis with the integrated flow, each
+// ribbon coloured by its own region of the spectral partition and lit by
+// the peaks, a moving glint, near-miss glow, and depth fog toward the
+// palette's mid tones so distant cells stay visible.
 
 const MAX_STEPS: i32 = 160;
 const BISECTIONS: i32 = 8;
@@ -119,8 +126,11 @@ fn fs_main(in: VsFull) -> FsOut {
         out.color = vec4(select(-1.0, dist, hit), f32(used), 0.0, 1.0);
         return out;
     }
-    // Deep water beyond the walls.
-    var col = mix(F.palette[0].rgb * 0.2, F.palette[1].rgb * 0.35, 0.5 + 0.5 * rd.z);
+    // Deep water beyond the walls: a palette gradient, not a flat dark.
+    let bg = F.palette[0].rgb * (0.6 + 0.4 * rd.z) + palette(0.25) * 0.035 * (1.0 + rd.z);
+    var col = bg;
+    // Near misses (many small steps) glow faintly: the branches' silhouettes.
+    let graze = f32(used) / max(f32(n_steps), 1.0);
     if (hit) {
         let q = ro + rd * s;
         let side = sign(field(q) - F.extra[0].y);
@@ -128,19 +138,52 @@ fn fs_main(in: VsFull) -> FsOut {
         let key = normalize(vec3(0.3, 0.5, 0.8));
         let diff = max(dot(n, key), 0.0);
         let back = max(dot(n, -key), 0.0);
-        let rim = pow(1.0 - abs(dot(n, rd)), 3.0);
-        // The two labyrinths the surface separates get their own colours.
-        // Geometry: periodic coordinate along the cells; depth: ray length.
-        let base = color_at(select(0.3, 0.7, side > 0.0) + 0.1 * u_centroid(), dot(q, vec3(0.13, 0.21, 0.08)), dist);
+        let facing = abs(dot(n, rd));
+        let rim = pow(1.0 - facing, 3.0);
+        // Iridescent walls: the colour coordinate follows the view angle
+        // and the cell position (Geometry mapping: the same coordinate).
+        let axis = F.extra[3].xyz;
+        let cell = dot(q, axis) / TAU;
+        let g = 0.45 * (1.0 - facing) + 0.5 * cell;
+        let base = color_at(fract(select(0.3, 0.7, side > 0.0) + 0.1 * u_centroid() + 0.25 * (1.0 - facing) + 0.35 * cell), g, dist);
         // Occlusion from the field itself: how much room there is in front
         // of the wall (bounded by the same Lipschitz constant).
         let room = wall(q + n * 0.35) / (0.35 * lip(q, 0.35));
-        let ao = 0.35 + 0.65 * clamp(room, 0.0, 1.0);
-        col = base * (0.12 + 0.8 * diff + 0.2 * back) * ao * (0.6 + 0.8 * u_band(2));
-        col = col + palette(0.9) * rim * ao * (0.25 + 0.9 * u_band(4));
-        col = col * (0.75 + 0.6 * u_rms() + 0.4 * u_onset());
+        let ao = 0.3 + 0.7 * clamp(room, 0.0, 1.0);
+        // A dark body and an iridescent sheen toward grazing angles.
+        let fres = (1.0 - facing) * (1.0 - facing);
+        col = base * (0.03 + 0.32 * diff + 0.08 * back) * ao * (0.6 + 0.8 * u_band(2));
+        col = col + base * fres * ao * (0.25 + 0.6 * u_band(3));
+        // Ribbons of light: two per cell along the axis, travelling with the
+        // flow, as anti-aliased lines (width never under ~1.5 pixels); each
+        // ribbon takes its own spectral region's colour and the peaks light
+        // it. A finer cross family along the second axis adds depth cues.
+        let rc = 2.0 * cell - 1.5 * u_flow();
+        let foot = dist * pixel_angle() * k * 2.0 / TAU;
+        let w1 = max(0.035, 1.5 * foot);
+        let rib = (1.0 - smoothstep(0.0, w1, abs(fract(rc) - 0.5))) * clamp(0.04 / w1, 0.25, 1.0);
+        let axis2 = normalize(cross(axis, vec3(0.0, 0.0, 1.0)) + vec3(1.0e-4));
+        let rc2 = 5.0 * dot(q, axis2) / TAU + 0.8 * u_flow();
+        let w2 = max(0.02, 2.5 * foot);
+        let rib2 = (1.0 - smoothstep(0.0, w2, abs(fract(rc2) - 0.5))) * clamp(0.02 / w2, 0.0, 1.0);
+        let rib_col = color_at(fract(floor(rc) * 0.382 + 0.1), fract(floor(rc) * 0.2361 + 0.1), dist);
+        var peaks = 0.0;
+        for (var j = 0; j < 8; j = j + 1) {
+            peaks = peaks + u_peak_sal(j);
+        }
+        let rib_gain = 0.6 + 0.8 * u_band(4) + 0.4 * peaks + 1.6 * u_pulse() + 0.8 * u_high_attack();
+        col = col + rib_col * (rib * rib_gain * 2.2 + rib2 * 0.35 * (0.4 + u_band(5))) * (0.5 + 0.5 * ao);
+        // A glint from a slowly moving light.
+        let lpos = normalize(vec3(cos(u_flow() * 0.7), sin(u_flow() * 0.5), 0.6));
+        let h = normalize(lpos - rd);
+        let spec = pow(max(dot(n, h), 0.0), 48.0);
+        col = col + palette(0.95) * spec * (0.3 + 0.8 * u_band(5)) * ao;
+        col = col * (0.8 + 0.5 * u_rms() + 0.3 * u_onset());
     }
-    col = fog_mix(col, dist, 0.02 + 0.03 / max(k, 0.05));
+    col = col + palette(0.8) * graze * graze * 0.12 * (1.0 + 2.0 * u_pulse());
+    // Depth fog toward the background gradient (not black), so the far
+    // cells remain as a dim layer behind the near ones.
+    col = mix(bg, col, exp(-dist * (0.025 + 0.03 / max(k, 0.05))));
     out.color = vec4(finite3(col), 1.0);
     return out;
 }

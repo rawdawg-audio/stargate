@@ -13,7 +13,7 @@
 //!   simulation clock that turn features and parameters into what the
 //!   renderer draws.
 //! * [`state`] and [`presets`]: the canonical state/preset documents and the
-//!   16 factory presets.
+//!   factory presets.
 //! * [`rt`]: lock-free transport between threads.
 //! * [`offline`]: the rational frame scheduler of the headless renderer.
 #![forbid(unsafe_code)]

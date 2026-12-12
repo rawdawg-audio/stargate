@@ -217,8 +217,28 @@ fn r_liturgy() -> Vec<Route> {
     ]
 }
 
-/// The 16 factory presets, in display order.
-pub static FACTORY: [FactoryPreset; 16] = [
+fn r_consciousness() -> Vec<Route> {
+    vec![
+        // Musical structure: a chord or note change surges the travel and
+        // breathes the sheets; the register sets the cell spacing.
+        Route::new(Source::MusicalChange, Dest::Travel, 0.55, 0.05).curve(Curve::Linear),
+        Route::new(Source::MusicalChange, Dest::Deformation, 0.6, 0.05).curve(Curve::Linear),
+        Route::new(Source::Bass, Dest::Scale, 0.3, 0.2),
+        Route::new(Source::Mid, Dest::Density, 0.35, 0.2),
+        // Colour flow and local accents.
+        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.6, 0.1),
+        Route::new(Source::Dynamics, Dest::Pulse, 0.9, 0.05).curve(Curve::Linear),
+        Route::new(Source::HighAttack, Dest::Ripple, 0.4, 0.05).curve(Curve::Linear),
+        Route::new(Source::Rms, Dest::Exposure, 0.15, 0.2),
+        // Slow layer.
+        Route::new(Source::Evolution, Dest::Travel, 0.2, 3.0),
+    ]
+}
+
+/// The factory presets, in display order: the sixteen of release 0.2.0
+/// (names kept; values revised where noted in the character) followed by
+/// the 0.2 additions.
+pub static FACTORY: [FactoryPreset; 17] = [
     FactoryPreset {
         name: "Beyond the Infinite",
         scene: S::SlitGate,
@@ -354,6 +374,28 @@ pub static FACTORY: [FactoryPreset; 16] = [
         set: &[(P::Palette, 5.0), (P::Responsiveness, 6.0), (P::Travel, 0.12), (P::CurvatureRadius, 1.8), (P::Hue, 280.0)],
         routes: r_liturgy,
     },
+    FactoryPreset {
+        name: "Ocean of Consciousness",
+        scene: S::GyroidOcean,
+        variant: 0,
+        character:
+            "Iridescent gyroid labyrinth; chord changes surge the travel, re-orient the light ribbons and recolour the cells (Balanced)",
+        set: &[
+            (P::ResponseProfile, 2.0),
+            (P::PaletteExtension, 5.0),
+            (P::SpectralColor, 55.0),
+            (P::ColorCycle, 0.04),
+            (P::Travel, 0.6),
+            (P::Motion, 0.5),
+            (P::Density, 15.0),
+            (P::Symmetry, 80.0),
+            (P::Zoom, 0.8),
+            (P::Bloom, 30.0),
+            (P::Exposure, -0.3),
+            (P::Feedback, 8.0),
+        ],
+        routes: r_consciousness,
+    },
 ];
 
 pub fn find(name: &str) -> Option<&'static FactoryPreset> {
@@ -373,7 +415,7 @@ mod tests {
         }
         for p in FACTORY.iter() {
             let routes = (p.routes)();
-            assert!((4..=8).contains(&routes.len()), "{}", p.name);
+            assert!((4..=10).contains(&routes.len()), "{}", p.name);
             validate_routes(&routes).unwrap();
             assert!(p.variant < p.scene.variant_count());
             let v = p.values();
@@ -383,7 +425,29 @@ mod tests {
         let mut names: Vec<_> = FACTORY.iter().map(|p| p.name).collect();
         names.sort();
         names.dedup();
-        assert_eq!(names.len(), 16);
+        assert_eq!(names.len(), FACTORY.len());
+        // The sixteen release names stay, in their order.
+        let release = [
+            "Beyond the Infinite",
+            "Signal from Europa",
+            "Recursive Revelation",
+            "Impossible Cathedral",
+            "Euclid Was Wrong",
+            "No End to the Horizon",
+            "The Fourth Coordinate",
+            "The Non-Orientable Universe",
+            "Klein Paradox",
+            "Stairway to Nowhere",
+            "A Strange Attractor Called Home",
+            "Alien Ocean",
+            "The Geometry of Silence",
+            "Well of Eternity",
+            "Before Creation",
+            "Interstellar Liturgy",
+        ];
+        for (i, n) in release.iter().enumerate() {
+            assert_eq!(FACTORY[i].name, *n);
+        }
         validate_routes(&default_routes()).unwrap();
     }
 }
