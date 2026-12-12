@@ -8,6 +8,7 @@
 //!   the same naga that wgpu uses (no GPU needed).
 
 pub mod gpu;
+pub mod offline;
 pub mod renderer;
 
 pub use gpu::{AdapterRequest, AdapterSummary, GpuContext, GpuError};

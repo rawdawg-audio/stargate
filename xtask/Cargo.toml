@@ -1,0 +1,20 @@
+[package]
+name = "xtask"
+description = "Stargate developer tools: fixtures, headless render, visual and GPU smoke tests, bench, soak, package, install, ABI smoke"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sg-core.workspace = true
+sg-geometry.workspace = true
+sg-render.workspace = true
+hound.workspace = true
+png.workspace = true
+sha2.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
