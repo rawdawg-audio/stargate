@@ -26,8 +26,39 @@ pub struct UiState {
     pub view: [f64; 2],
     /// The user asked for the presentation (fullscreen) view.
     pub presentation_requested: bool,
-    /// Index of the factory preset last chosen (display only).
-    pub preset: Option<usize>,
+    /// Name of the preset last chosen (display only).
+    pub preset: Option<String>,
+    /// The user's preset library (refreshed on demand, not every frame).
+    pub library: Library,
+}
+
+/// Editor-side view of the user preset folder (`sg_core::library`).
+#[derive(Debug, Clone, Default)]
+pub struct Library {
+    pub loaded: bool,
+    pub entries: Vec<sg_core::library::Entry>,
+    pub invalid: usize,
+    pub save_name: String,
+    pub replace: bool,
+    pub message: Option<String>,
+}
+
+impl Library {
+    pub fn refresh(&mut self) {
+        match sg_core::library::user_dir() {
+            Some(dir) => {
+                let (ok, bad) = sg_core::library::list(&dir);
+                self.entries = ok;
+                self.invalid = bad.len();
+            }
+            None => {
+                self.entries.clear();
+                self.invalid = 0;
+                self.message = Some("No user folder for presets on this system".into());
+            }
+        }
+        self.loaded = true;
+    }
 }
 
 impl Default for UiState {
@@ -37,6 +68,7 @@ impl Default for UiState {
             view: [0.0, 0.0],
             presentation_requested: false,
             preset: None,
+            library: Library::default(),
         }
     }
 }
@@ -125,23 +157,106 @@ fn toggle_param(ui: &mut egui::Ui, env: &UiEnv, id: ParamId, label: &str, tip: &
     }
 }
 
-fn apply_preset(env: &UiEnv, index: usize) {
-    let p = &FACTORY[index];
-    let values = p.values();
-    // A coherent update: every parameter (except bypass, which belongs to
-    // the host) with its own gesture, then the routes.
+/// Applies a preset (factory or user): a coherent update of every
+/// parameter that differs, each with its own host gesture (bypass and the
+/// visual pause belong to the host and the user, not to presets), then the
+/// routes, then one state-changed notification.
+pub fn apply_preset_values(
+    ctx: &crate::port::EditorContext,
+    values: &sg_core::params::ParamValues,
+    routes: Vec<sg_core::modulation::Route>,
+) {
     for id in ParamId::ALL {
         if id == ParamId::Bypass || id == ParamId::PauseVisual {
             continue;
         }
         let v = values.get(id);
-        if env.ctx.inst.params.get(id) != v {
-            set_discrete(env, id, v);
+        if ctx.inst.params.get(id) != v {
+            ctx.port.begin(id);
+            ctx.port.set(id, v);
+            ctx.port.end(id);
         }
     }
-    let routes = (p.routes)();
-    env.ctx.inst.update_extra(|e| e.routes = routes);
-    env.ctx.port.state_changed();
+    ctx.inst.update_extra(|e| e.routes = routes);
+    ctx.port.state_changed();
+}
+
+fn apply_preset(env: &UiEnv, index: usize) {
+    let p = &FACTORY[index];
+    apply_preset_values(env.ctx, &p.values(), (p.routes)());
+}
+
+/// The current parameters and routes as a preset named `name`.
+pub fn current_as_preset(ctx: &crate::port::EditorContext, name: &str) -> sg_core::state::Preset {
+    sg_core::state::Preset { name: name.trim().to_owned(), params: ctx.inst.params.snapshot(), routes: ctx.inst.extra().routes }
+}
+
+fn library_ui(ui: &mut egui::Ui, state: &mut UiState, env: &UiEnv) {
+    if !state.library.loaded {
+        state.library.refresh();
+    }
+    let dir = sg_core::library::user_dir();
+    match &dir {
+        Some(d) => ui.label(egui::RichText::new(format!("Folder: {}", d.display())).small().weak()),
+        None => ui.label(egui::RichText::new("No user folder on this system").small().weak()),
+    };
+    ui.label(
+        egui::RichText::new("Presets are .stargatepreset files: copy them into this folder to import, out of it to share.").small().weak(),
+    );
+    let mut chosen = None;
+    for e in &state.library.entries {
+        if ui
+            .selectable_label(state.preset.as_deref() == Some(e.name.as_str()), &e.name)
+            .on_hover_text(e.path.display().to_string())
+            .clicked()
+        {
+            chosen = Some(e.clone());
+        }
+    }
+    if state.library.entries.is_empty() {
+        ui.label(egui::RichText::new("No saved presets yet").small().weak());
+    }
+    if state.library.invalid > 0 {
+        ui.label(
+            egui::RichText::new(format!("{} file(s) in the folder are not valid presets and were skipped", state.library.invalid)).small(),
+        );
+    }
+    if let Some(e) = chosen {
+        match sg_core::library::load(&e.path) {
+            Ok(p) => {
+                apply_preset_values(env.ctx, &p.params, p.routes);
+                state.preset = Some(p.name);
+                state.library.message = None;
+            }
+            Err(err) => state.library.message = Some(format!("Not loaded: {err}")),
+        }
+    }
+    ui.horizontal(|ui| {
+        ui.add(egui::TextEdit::singleline(&mut state.library.save_name).hint_text("Preset name").desired_width(150.0));
+        let can = dir.is_some() && sg_core::state::validate_name(&state.library.save_name).is_ok();
+        if ui.add_enabled(can, egui::Button::new("Save")).on_hover_text("Save the current scene, controls and routes").clicked() {
+            if let Some(d) = &dir {
+                let p = current_as_preset(env.ctx, &state.library.save_name);
+                match sg_core::library::save(d, &p, state.library.replace) {
+                    Ok(path) => {
+                        state.library.message = Some(format!("Saved {}", path.display()));
+                        state.preset = Some(p.name);
+                        state.library.refresh();
+                    }
+                    Err(err) => state.library.message = Some(format!("Not saved: {err}")),
+                }
+            }
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.checkbox(&mut state.library.replace, "Replace an existing file");
+        if ui.small_button("Refresh").clicked() {
+            state.library.refresh();
+        }
+    });
+    if let Some(m) = &state.library.message {
+        ui.label(egui::RichText::new(m).small());
+    }
 }
 
 fn toolbar(ui: &mut egui::Ui, state: &mut UiState, env: &UiEnv, actions: &mut Vec<UiAction>) {
@@ -156,12 +271,12 @@ fn toolbar(ui: &mut egui::Ui, state: &mut UiState, env: &UiEnv, actions: &mut Ve
                 }
             }
         });
-        let preset_text = state.preset.map(|i| FACTORY[i].name).unwrap_or("Preset…");
+        let preset_text = state.preset.clone().unwrap_or_else(|| "Preset…".into());
         egui::ComboBox::from_id_salt("preset").width(220.0).selected_text(preset_text).show_ui(ui, |ui| {
             for (i, p) in FACTORY.iter().enumerate() {
-                if ui.selectable_label(state.preset == Some(i), p.name).on_hover_text(p.character).clicked() {
+                if ui.selectable_label(state.preset.as_deref() == Some(p.name), p.name).on_hover_text(p.character).clicked() {
                     apply_preset(env, i);
-                    state.preset = Some(i);
+                    state.preset = Some(p.name.to_owned());
                 }
             }
         });
@@ -317,7 +432,7 @@ fn prefs_ui(ui: &mut egui::Ui, env: &UiEnv) {
     }
 }
 
-fn side_panel(ui: &mut egui::Ui, env: &UiEnv) {
+fn side_panel(ui: &mut egui::Ui, state: &mut UiState, env: &UiEnv) {
     let params = env.ctx.inst.params.snapshot();
     let scene = params.scene();
     egui::ScrollArea::vertical().show(ui, |ui| {
@@ -357,6 +472,7 @@ fn side_panel(ui: &mut egui::Ui, env: &UiEnv) {
         });
         egui::CollapsingHeader::new("Modulation").default_open(false).show(ui, |ui| routes_ui(ui, env));
         egui::CollapsingHeader::new("Rendering").default_open(false).show(ui, |ui| prefs_ui(ui, env));
+        egui::CollapsingHeader::new("Preset library").default_open(false).show(ui, |ui| library_ui(ui, state, env));
     });
 }
 
@@ -414,7 +530,7 @@ pub fn draw(ui: &mut egui::Ui, state: &mut UiState, env: &UiEnv) -> Vec<UiAction
             egui::Panel::bottom("strip").show(ui, |ui| debug_strip(ui, env));
         }
         if extra.prefs.controls_visible {
-            egui::Panel::right("controls").resizable(true).default_size(300.0).min_size(240.0).show(ui, |ui| side_panel(ui, env));
+            egui::Panel::right("controls").resizable(true).default_size(300.0).min_size(240.0).show(ui, |ui| side_panel(ui, state, env));
         }
     }
     egui::CentralPanel::default().frame(egui::Frame::NONE.fill(egui::Color32::BLACK)).show(ui, |ui| {
@@ -454,4 +570,77 @@ pub fn draw(ui: &mut egui::Ui, state: &mut UiState, env: &UiEnv) -> Vec<UiAction
         }
     });
     actions
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::port::{EditorContext, EditorStatus, Gesture, LoopbackPort};
+    use sg_core::instance::InstanceShared;
+    use std::sync::atomic::Ordering;
+    use std::sync::Arc;
+
+    fn context() -> (EditorContext, Arc<LoopbackPort>) {
+        let inst = InstanceShared::new();
+        let port = Arc::new(LoopbackPort::new(inst.clone()));
+        (EditorContext { inst, port: port.clone(), status: Arc::new(EditorStatus::default()) }, port)
+    }
+
+    #[test]
+    fn a_preset_is_one_coherent_update_with_a_gesture_per_changed_parameter() {
+        let (ctx, port) = context();
+        ctx.inst.params.set(ParamId::Bypass, 1.0);
+        ctx.inst.params.set(ParamId::PauseVisual, 1.0);
+        let p = sg_core::presets::find("Well of Eternity").unwrap();
+        let values = p.values();
+        let before = ctx.inst.params.snapshot();
+        apply_preset_values(&ctx, &values, (p.routes)());
+        let gestures = port.take();
+        let changed: Vec<ParamId> = ParamId::ALL
+            .iter()
+            .copied()
+            .filter(|id| *id != ParamId::Bypass && *id != ParamId::PauseVisual && before.get(*id) != values.get(*id))
+            .collect();
+        assert!(!changed.is_empty());
+        // Begin, set, end for each changed parameter, in order; nothing else.
+        let expected: Vec<Gesture> =
+            changed.iter().flat_map(|id| [Gesture::Begin(*id), Gesture::Set(*id, values.get(*id)), Gesture::End(*id)]).collect();
+        assert_eq!(gestures, expected);
+        for id in ParamId::ALL {
+            if id != ParamId::Bypass && id != ParamId::PauseVisual {
+                assert_eq!(ctx.inst.params.get(id), values.get(id), "{id:?}");
+            }
+        }
+        // The host's and the user's switches are untouched.
+        assert_eq!((ctx.inst.params.get(ParamId::Bypass), ctx.inst.params.get(ParamId::PauseVisual)), (1.0, 1.0));
+        assert_eq!(ctx.inst.extra().routes, (p.routes)());
+        assert_eq!(port.dirty.load(Ordering::Relaxed), 1);
+        // Applying it again changes nothing and sends no gesture.
+        apply_preset_values(&ctx, &values, (p.routes)());
+        assert!(port.take().is_empty());
+    }
+
+    #[test]
+    fn a_saved_user_preset_restores_the_state_it_was_saved_from() {
+        let (ctx, _port) = context();
+        let dir = std::env::temp_dir().join(format!("stargate-ui-library-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let p = sg_core::presets::find("Alien Ocean").unwrap();
+        apply_preset_values(&ctx, &p.values(), (p.routes)());
+        ctx.inst.params.set(ParamId::Hue, 77.5);
+        let saved = current_as_preset(&ctx, "My ocean");
+        let path = sg_core::library::save(&dir, &saved, false).unwrap();
+        // Something else, then the saved one back.
+        let q = sg_core::presets::find("Before Creation").unwrap();
+        apply_preset_values(&ctx, &q.values(), (q.routes)());
+        let loaded = sg_core::library::load(&path).unwrap();
+        apply_preset_values(&ctx, &loaded.params, loaded.routes.clone());
+        for id in ParamId::ALL {
+            if id != ParamId::Bypass && id != ParamId::PauseVisual {
+                assert_eq!(ctx.inst.params.get(id), saved.params.get(id), "{id:?}");
+            }
+        }
+        assert_eq!(ctx.inst.extra().routes, saved.routes);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

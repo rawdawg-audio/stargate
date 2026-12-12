@@ -22,6 +22,7 @@ pub mod analysis;
 pub mod audio;
 pub mod capture;
 pub mod instance;
+pub mod library;
 pub mod modulation;
 pub mod offline;
 pub mod params;
