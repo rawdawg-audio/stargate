@@ -83,6 +83,11 @@ fn r_europa() -> Vec<Route> {
         Route::new(Source::Rms, Dest::Exposure, 0.25, 0.8),
         Route::new(Source::Entropy, Dest::Complexity, 0.35, 2.0),
         Route::new(Source::Width, Dest::Rotation, 0.25, 3.0),
+        // Revised in 0.2: attacks perturb c (the set itself shivers) and
+        // send a ripple through the orbit traps (the release preset
+        // answered no onset).
+        Route::new(Source::Onset, Dest::Deformation, 0.4, 0.05).curve(Curve::Linear),
+        Route::new(Source::Onset, Dest::Ripple, 0.6, 0.05).curve(Curve::Linear),
     ]
 }
 fn r_bulb() -> Vec<Route> {
@@ -371,7 +376,7 @@ pub static FACTORY: [FactoryPreset; 30] = [
         name: "Signal from Europa",
         scene: S::JuliaAbyss,
         variant: 0,
-        character: "Icy orbit traps, slow c variation, pitch-confidence hue",
+        character: "Icy orbit traps, slow c variation, pitch-confidence hue; attacks shiver the set and ripple the traps (revised 0.2)",
         set: &[(P::Palette, 2.0), (P::Motion, 0.25), (P::Symmetry, 60.0), (P::Hue, 190.0), (P::Detail, 60.0)],
         routes: r_europa,
     },
