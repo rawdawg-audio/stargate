@@ -21,6 +21,7 @@ pub mod gyroid;
 pub mod hyperbolic;
 pub mod hyperspace;
 pub mod julia;
+pub mod kaleidoscope;
 pub mod one_sided;
 pub mod paradox;
 pub mod quasicrystal;
@@ -165,7 +166,8 @@ pub fn create(scene: SceneId, variant: usize, seed: u32) -> Option<Box<dyn Engin
         SceneId::GyroidOcean => Box::new(gyroid::GyroidOcean::new(variant, seed)),
         SceneId::Quasicrystal => Box::new(quasicrystal::Quasicrystal::new(variant, seed)),
         SceneId::CurvatureWell => Box::new(curvature_well::CurvatureWell::new(variant, seed)),
-        SceneId::KaleidoscopicInfinity | SceneId::CosmicOdyssey => return None,
+        SceneId::KaleidoscopicInfinity => Box::new(kaleidoscope::Kaleidoscope::new(variant, seed)),
+        SceneId::CosmicOdyssey => return None,
     })
 }
 

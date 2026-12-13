@@ -12,6 +12,7 @@ pub mod driver;
 pub mod engines;
 pub mod fractal;
 pub mod hyperbolic;
+pub mod kaleido;
 pub mod lensing;
 pub mod math;
 pub mod palette;
@@ -45,7 +46,8 @@ pub fn kernel(scene: SceneId) -> Option<&'static str> {
         SceneId::GyroidOcean => include_str!("../shaders/gyroid.wgsl"),
         SceneId::Quasicrystal => include_str!("../shaders/quasicrystal.wgsl"),
         SceneId::CurvatureWell => include_str!("../shaders/curvature_well.wgsl"),
-        SceneId::KaleidoscopicInfinity | SceneId::CosmicOdyssey => return None,
+        SceneId::KaleidoscopicInfinity => include_str!("../shaders/kaleidoscope.wgsl"),
+        SceneId::CosmicOdyssey => return None,
     })
 }
 

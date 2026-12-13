@@ -203,6 +203,21 @@ fn r_paradox(detail: bool) -> Vec<Route> {
     }
     r
 }
+/// Kaleidoscopic Infinity routes: bass expands the pattern and the travel
+/// (in the engine), chord changes step the order N and recolour the layers,
+/// peaks light their own layers (direct), transients send ripples.
+fn r_kaleido() -> Vec<Route> {
+    vec![
+        Route::new(Source::Bass, Dest::Scale, -0.25, 0.25),
+        Route::new(Source::MusicalChange, Dest::Travel, 0.5, 0.05).curve(Curve::Linear),
+        Route::new(Source::Dynamics, Dest::Pulse, 0.9, 0.05).curve(Curve::Linear),
+        Route::new(Source::HighAttack, Dest::Ripple, 0.5, 0.05).curve(Curve::Linear),
+        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.5, 0.1),
+        Route::new(Source::Register, Dest::Deformation, 0.3, 0.4).bipolar(),
+        Route::new(Source::Width, Dest::Rotation, 0.3, 1.5),
+        Route::new(Source::ChromaSpread, Dest::Detail, 0.3, 0.6),
+    ]
+}
 fn r_paradox_detail() -> Vec<Route> {
     r_paradox(true)
 }
@@ -292,7 +307,7 @@ fn r_consciousness() -> Vec<Route> {
 /// The factory presets, in display order: the sixteen of release 0.2.0
 /// (names kept; values revised where noted in the character) followed by
 /// the 0.2 additions.
-pub static FACTORY: [FactoryPreset; 23] = [
+pub static FACTORY: [FactoryPreset; 26] = [
     FactoryPreset {
         name: "Beyond the Infinite",
         scene: S::SlitGate,
@@ -572,6 +587,58 @@ pub static FACTORY: [FactoryPreset; 23] = [
             (P::Bloom, 30.0),
         ],
         routes: r_paradox_flat,
+    },
+    FactoryPreset {
+        name: "Chromatic Revelation",
+        scene: S::KaleidoscopicInfinity,
+        variant: 0,
+        character: "A full-spectrum mandala of nested mirrored rings; each spectral peak lights its own layer, chords step the symmetry (Performance)",
+        set: &[
+            (P::ResponseProfile, 3.0),
+            (P::PaletteExtension, 1.0),
+            (P::SpectralColor, 65.0),
+            (P::Symmetry, 40.0),
+            (P::Detail, 70.0),
+            (P::Travel, 0.4),
+            (P::Motion, 0.6),
+            (P::DimensionRotation, 0.15),
+            (P::Bloom, 40.0),
+        ],
+        routes: r_kaleido,
+    },
+    FactoryPreset {
+        name: "The Universe Folding",
+        scene: S::KaleidoscopicInfinity,
+        variant: 2,
+        character: "A Julia field folded by the mirrors into a prism of nested colour (Balanced)",
+        set: &[
+            (P::ResponseProfile, 2.0),
+            (P::PaletteExtension, 7.0),
+            (P::SpectralColor, 50.0),
+            (P::Symmetry, 25.0),
+            (P::Travel, 0.3),
+            (P::Motion, 0.5),
+            (P::DimensionRotation, -0.1),
+            (P::Bloom, 35.0),
+        ],
+        routes: r_kaleido,
+    },
+    FactoryPreset {
+        name: "Through the Looking Glass",
+        scene: S::KaleidoscopicInfinity,
+        variant: 1,
+        character: "An endless tunnel of mirrored chambers rushing past in log depth (Performance)",
+        set: &[
+            (P::ResponseProfile, 3.0),
+            (P::PaletteExtension, 5.0),
+            (P::SpectralColor, 55.0),
+            (P::Symmetry, 20.0),
+            (P::Travel, 0.6),
+            (P::Motion, 0.6),
+            (P::DimensionRotation, 0.25),
+            (P::Bloom, 35.0),
+        ],
+        routes: r_kaleido,
     },
 ];
 
