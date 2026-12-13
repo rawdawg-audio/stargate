@@ -18,8 +18,7 @@ fn rust_source(s: SceneId) -> &'static str {
 #[test]
 fn every_applicable_destination_is_read_by_its_engine() {
     for s in SceneId::ALL {
-        // PENDING(0.2 engines): every engine once 13 and 14 exist.
-        let Some(k) = sg_geometry::kernel(s) else { continue };
+        let k = sg_geometry::kernel(s).expect("every engine has a kernel");
         let r = rust_source(s);
         let uses = |wgsl: &str, rust: &str| k.contains(wgsl) || (!rust.is_empty() && r.contains(rust));
         assert_eq!(s.has_pulse(), uses("u_pulse()", "c.pulse"), "{}: pulse", s.name());

@@ -8,6 +8,7 @@
 pub use bytemuck;
 
 pub mod attractors;
+pub mod cosmos;
 pub mod driver;
 pub mod engines;
 pub mod fractal;
@@ -47,7 +48,7 @@ pub fn kernel(scene: SceneId) -> Option<&'static str> {
         SceneId::Quasicrystal => include_str!("../shaders/quasicrystal.wgsl"),
         SceneId::CurvatureWell => include_str!("../shaders/curvature_well.wgsl"),
         SceneId::KaleidoscopicInfinity => include_str!("../shaders/kaleidoscope.wgsl"),
-        SceneId::CosmicOdyssey => return None,
+        SceneId::CosmicOdyssey => include_str!("../shaders/cosmic.wgsl"),
     })
 }
 

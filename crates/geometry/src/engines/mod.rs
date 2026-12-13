@@ -16,6 +16,7 @@ use sg_core::state::Quality;
 pub mod attractor;
 pub mod bulb;
 pub mod cathedral;
+pub mod cosmic;
 pub mod curvature_well;
 pub mod gyroid;
 pub mod hyperbolic;
@@ -167,7 +168,7 @@ pub fn create(scene: SceneId, variant: usize, seed: u32) -> Option<Box<dyn Engin
         SceneId::Quasicrystal => Box::new(quasicrystal::Quasicrystal::new(variant, seed)),
         SceneId::CurvatureWell => Box::new(curvature_well::CurvatureWell::new(variant, seed)),
         SceneId::KaleidoscopicInfinity => Box::new(kaleidoscope::Kaleidoscope::new(variant, seed)),
-        SceneId::CosmicOdyssey => return None,
+        SceneId::CosmicOdyssey => Box::new(cosmic::Cosmic::new(variant, seed)),
     })
 }
 

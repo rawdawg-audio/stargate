@@ -66,10 +66,6 @@ fn every_engine_answers_two_independent_inputs_is_steady_in_silence_and_finite_a
     let mut jumpiest = (0.0f64, String::new());
     let mut failures: Vec<String> = Vec::new();
     for scene in SceneId::ALL {
-        // PENDING(0.2 engines): remove once engines 13 and 14 exist.
-        if sg_geometry::kernel(scene).is_none() {
-            continue;
-        }
         for v in 0..scene.variant_count() {
             let label = format!("{} / {}", scene.name(), scene.info().variants[v]);
             let mut img = |vs: &VisualState| {

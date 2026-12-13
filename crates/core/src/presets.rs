@@ -218,6 +218,21 @@ fn r_kaleido() -> Vec<Route> {
         Route::new(Source::ChromaSpread, Dest::Detail, 0.3, 0.6),
     ]
 }
+/// Cosmic Odyssey routes: the engine itself accelerates the flight with
+/// fast level, bass and its attacks and surges on musical changes; these
+/// add glow on accents, ripples on high transients, longer streaks on
+/// onsets, nebula volume from the low mids and colour from the spectrum.
+fn r_cosmic() -> Vec<Route> {
+    vec![
+        Route::new(Source::Dynamics, Dest::Pulse, 0.9, 0.05).curve(Curve::Linear),
+        Route::new(Source::HighAttack, Dest::Ripple, 0.5, 0.05).curve(Curve::Linear),
+        Route::new(Source::Onset, Dest::Deformation, 0.3, 0.15).curve(Curve::Linear),
+        Route::new(Source::LowMid, Dest::Density, 0.3, 1.0),
+        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.5, 0.1),
+        Route::new(Source::Register, Dest::ColorSpread, 0.35, 0.3).bipolar(),
+        Route::new(Source::Rms, Dest::Exposure, 0.1, 0.3),
+    ]
+}
 fn r_paradox_detail() -> Vec<Route> {
     r_paradox(true)
 }
@@ -307,7 +322,7 @@ fn r_consciousness() -> Vec<Route> {
 /// The factory presets, in display order: the sixteen of release 0.2.0
 /// (names kept; values revised where noted in the character) followed by
 /// the 0.2 additions.
-pub static FACTORY: [FactoryPreset; 26] = [
+pub static FACTORY: [FactoryPreset; 30] = [
     FactoryPreset {
         name: "Beyond the Infinite",
         scene: S::SlitGate,
@@ -640,6 +655,78 @@ pub static FACTORY: [FactoryPreset; 26] = [
         ],
         routes: r_kaleido,
     },
+    FactoryPreset {
+        name: "Beyond Andromeda",
+        scene: S::CosmicOdyssey,
+        variant: 2,
+        character: "A galaxy-scale journey through spiral star clouds, nebulae and voids toward a great spiral (Balanced)",
+        set: &[
+            (P::ResponseProfile, 2.0),
+            (P::PaletteExtension, 6.0),
+            (P::SpectralColor, 50.0),
+            (P::Travel, 0.35),
+            (P::Motion, 0.5),
+            (P::Symmetry, 60.0),
+            (P::Deformation, 30.0),
+            (P::Density, 55.0),
+            (P::Bloom, 40.0),
+        ],
+        routes: r_cosmic,
+    },
+    FactoryPreset {
+        name: "Warp Drive",
+        scene: S::CosmicOdyssey,
+        variant: 1,
+        character: "Cinematic faster-than-light flight: long streaks, the sky crowding forward, worlds flashing past; attacks push the drive (Performance)",
+        set: &[
+            (P::ResponseProfile, 3.0),
+            (P::PaletteExtension, 1.0),
+            (P::SpectralColor, 60.0),
+            (P::Travel, 0.6),
+            (P::Motion, 0.6),
+            (P::Symmetry, 40.0),
+            (P::Deformation, 70.0),
+            (P::Density, 35.0),
+            (P::Bloom, 45.0),
+        ],
+        routes: r_cosmic,
+    },
+    FactoryPreset {
+        name: "The Last Star",
+        scene: S::CosmicOdyssey,
+        variant: 0,
+        character: "A slow luminous drift past stars, ringed worlds and their moons (Drone)",
+        set: &[
+            (P::ResponseProfile, 1.0),
+            (P::PaletteExtension, 4.0),
+            (P::SpectralColor, 40.0),
+            (P::Travel, 0.3),
+            (P::Motion, 0.3),
+            (P::Symmetry, 70.0),
+            (P::Deformation, 15.0),
+            (P::Density, 45.0),
+            (P::Bloom, 35.0),
+        ],
+        routes: r_cosmic,
+    },
+    FactoryPreset {
+        name: "Through the Singularity",
+        scene: S::CosmicOdyssey,
+        variant: 3,
+        character: "Toward a dark body ringed by its burning disk, through the throat and out into the next region (Balanced)",
+        set: &[
+            (P::ResponseProfile, 2.0),
+            (P::PaletteExtension, 2.0),
+            (P::SpectralColor, 50.0),
+            (P::Travel, 0.4),
+            (P::Motion, 0.5),
+            (P::Symmetry, 50.0),
+            (P::Deformation, 35.0),
+            (P::Density, 50.0),
+            (P::Bloom, 40.0),
+        ],
+        routes: r_cosmic,
+    },
 ];
 
 pub fn find(name: &str) -> Option<&'static FactoryPreset> {
@@ -653,8 +740,7 @@ mod tests {
 
     #[test]
     fn every_engine_has_a_preset_and_routes_are_valid() {
-        // PENDING(0.2 engines): every engine of the catalogue once 13 and 14 exist.
-        for s in SceneId::ALL.iter().copied().filter(|s| !s.is_extension()) {
+        for s in SceneId::ALL {
             assert!(FACTORY.iter().any(|p| p.scene == s), "{s:?} has no preset");
         }
         for p in FACTORY.iter() {
