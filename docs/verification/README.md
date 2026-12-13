@@ -6,6 +6,7 @@ that would run it. The gate-by-gate status is [acceptance.md](acceptance.md); th
 | File | What |
 |---|---|
 | [acceptance.md](acceptance.md) | One row per gate of the contract (SG-01 … SG-16): evidence, command, environment, status |
+| [chromatic-odyssey.md](chromatic-odyssey.md) | The 0.2 addendum's gates (CO-01 … CO-12), with the per-preset musical-response measurements |
 | [mutation.md](mutation.md) | `scripts/mutation_check.py`: each critical behaviour broken in turn; its test must fail |
 | [visual-manifest.md](visual-manifest.md) | `cargo xtask visual-smoke --all-scenes`: every scene, variant and preset rendered, with statistics |
 | [bench.md](bench.md) | `cargo xtask bench` and `cargo xtask soak`: measured costs on the development machine |

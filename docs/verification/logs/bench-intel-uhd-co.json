@@ -1,0 +1,340 @@
+{
+  "adapter": "D3D12 (Intel(R) UHD Graphics) · Gl · IntegratedGpu · 4.1 (Core Profile) Mesa 23.2.1-1ubuntu3.1~22.04.4",
+  "analysis_x_realtime": 107.42468388272555,
+  "audio_note": "copy_exact + AudioTap::after_block, the work of both adapters' process(), timed in this process (not through a host)",
+  "audio_path": [
+    {
+      "block": 32,
+      "deadline_ns": 666666.6666666666,
+      "max_ns": 9296.0,
+      "p50_ns": 17.0,
+      "p95_ns": 24.0,
+      "p99_ns": 35.0,
+      "tap": false
+    },
+    {
+      "block": 32,
+      "deadline_ns": 666666.6666666666,
+      "max_ns": 8332.0,
+      "p50_ns": 45.0,
+      "p95_ns": 50.0,
+      "p99_ns": 61.0,
+      "tap": true
+    },
+    {
+      "block": 256,
+      "deadline_ns": 5333333.333333333,
+      "max_ns": 25535.0,
+      "p50_ns": 25.0,
+      "p95_ns": 37.0,
+      "p99_ns": 54.0,
+      "tap": false
+    },
+    {
+      "block": 256,
+      "deadline_ns": 5333333.333333333,
+      "max_ns": 143549.0,
+      "p50_ns": 241.0,
+      "p95_ns": 281.0,
+      "p99_ns": 375.0,
+      "tap": true
+    },
+    {
+      "block": 1024,
+      "deadline_ns": 21333333.333333332,
+      "max_ns": 143502.0,
+      "p50_ns": 76.0,
+      "p95_ns": 83.0,
+      "p99_ns": 96.0,
+      "tap": false
+    },
+    {
+      "block": 1024,
+      "deadline_ns": 21333333.333333332,
+      "max_ns": 147087.0,
+      "p50_ns": 902.0,
+      "p95_ns": 1081.0,
+      "p99_ns": 1532.0,
+      "tap": true
+    }
+  ],
+  "build": "release",
+  "gpu": [
+    {
+      "median_ms": 6.604913,
+      "p95_ms": 7.222071,
+      "scene": "Slit Gate",
+      "tier": "low"
+    },
+    {
+      "median_ms": 10.091775,
+      "p95_ms": 10.92801,
+      "scene": "Slit Gate",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 23.17971,
+      "p95_ms": 24.693312,
+      "scene": "Slit Gate",
+      "tier": "high"
+    },
+    {
+      "median_ms": 3.947122,
+      "p95_ms": 4.286829,
+      "scene": "Julia Abyss",
+      "tier": "low"
+    },
+    {
+      "median_ms": 4.764232,
+      "p95_ms": 5.19767,
+      "scene": "Julia Abyss",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 17.425398,
+      "p95_ms": 19.162334,
+      "scene": "Julia Abyss",
+      "tier": "high"
+    },
+    {
+      "median_ms": 6.031819,
+      "p95_ms": 6.239955999999999,
+      "scene": "Mandelbulb",
+      "tier": "low"
+    },
+    {
+      "median_ms": 7.6179380000000005,
+      "p95_ms": 8.645662,
+      "scene": "Mandelbulb",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 11.338332,
+      "p95_ms": 11.736199,
+      "scene": "Mandelbulb",
+      "tier": "high"
+    },
+    {
+      "median_ms": 10.471574,
+      "p95_ms": 11.165790999999999,
+      "scene": "Mandelbox / IFS Cathedral",
+      "tier": "low"
+    },
+    {
+      "median_ms": 22.050351,
+      "p95_ms": 23.517547,
+      "scene": "Mandelbox / IFS Cathedral",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 26.280279,
+      "p95_ms": 28.040591,
+      "scene": "Mandelbox / IFS Cathedral",
+      "tier": "high"
+    },
+    {
+      "median_ms": 5.93077,
+      "p95_ms": 6.454564,
+      "scene": "Hyperbolic Labyrinth",
+      "tier": "low"
+    },
+    {
+      "median_ms": 9.408006,
+      "p95_ms": 10.234225,
+      "scene": "Hyperbolic Labyrinth",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 15.632450999999998,
+      "p95_ms": 18.542341,
+      "scene": "Hyperbolic Labyrinth",
+      "tier": "high"
+    },
+    {
+      "median_ms": 18.615727,
+      "p95_ms": 35.128866,
+      "scene": "Spherical Continuum",
+      "tier": "low"
+    },
+    {
+      "median_ms": 32.381673,
+      "p95_ms": 36.48717,
+      "scene": "Spherical Continuum",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 43.070903,
+      "p95_ms": 49.062349999999995,
+      "scene": "Spherical Continuum",
+      "tier": "high"
+    },
+    {
+      "median_ms": 2.626079,
+      "p95_ms": 3.067419,
+      "scene": "Hyperspace",
+      "tier": "low"
+    },
+    {
+      "median_ms": 2.684546,
+      "p95_ms": 3.0001580000000003,
+      "scene": "Hyperspace",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 3.224888,
+      "p95_ms": 3.467189,
+      "scene": "Hyperspace",
+      "tier": "high"
+    },
+    {
+      "median_ms": 3.689558,
+      "p95_ms": 4.285299999999999,
+      "scene": "One-Sided Universe",
+      "tier": "low"
+    },
+    {
+      "median_ms": 3.9298019999999996,
+      "p95_ms": 4.016043000000001,
+      "scene": "One-Sided Universe",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 4.514848,
+      "p95_ms": 5.131033,
+      "scene": "One-Sided Universe",
+      "tier": "high"
+    },
+    {
+      "median_ms": 13.972547,
+      "p95_ms": 14.648582000000001,
+      "scene": "Paradox",
+      "tier": "low"
+    },
+    {
+      "median_ms": 23.699175,
+      "p95_ms": 24.836481,
+      "scene": "Paradox",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 30.004396999999997,
+      "p95_ms": 31.827775000000003,
+      "scene": "Paradox",
+      "tier": "high"
+    },
+    {
+      "median_ms": 3.367236,
+      "p95_ms": 3.828175,
+      "scene": "Chaotic Attractor",
+      "tier": "low"
+    },
+    {
+      "median_ms": 4.371196,
+      "p95_ms": 5.245991999999999,
+      "scene": "Chaotic Attractor",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 6.170203,
+      "p95_ms": 7.003792,
+      "scene": "Chaotic Attractor",
+      "tier": "high"
+    },
+    {
+      "median_ms": 7.36578,
+      "p95_ms": 8.312836,
+      "scene": "Gyroid Ocean",
+      "tier": "low"
+    },
+    {
+      "median_ms": 10.770615000000001,
+      "p95_ms": 11.804966,
+      "scene": "Gyroid Ocean",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 11.396359,
+      "p95_ms": 19.002232,
+      "scene": "Gyroid Ocean",
+      "tier": "high"
+    },
+    {
+      "median_ms": 3.9895950000000004,
+      "p95_ms": 4.313866,
+      "scene": "Quasicrystal",
+      "tier": "low"
+    },
+    {
+      "median_ms": 5.11364,
+      "p95_ms": 5.667252,
+      "scene": "Quasicrystal",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 7.575487,
+      "p95_ms": 8.351933,
+      "scene": "Quasicrystal",
+      "tier": "high"
+    },
+    {
+      "median_ms": 6.959071,
+      "p95_ms": 7.925809000000001,
+      "scene": "Curvature Well",
+      "tier": "low"
+    },
+    {
+      "median_ms": 10.087081,
+      "p95_ms": 11.201168,
+      "scene": "Curvature Well",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 18.03293,
+      "p95_ms": 19.540005999999998,
+      "scene": "Curvature Well",
+      "tier": "high"
+    },
+    {
+      "median_ms": 3.323813,
+      "p95_ms": 3.6825360000000003,
+      "scene": "Kaleidoscopic Infinity",
+      "tier": "low"
+    },
+    {
+      "median_ms": 5.273396,
+      "p95_ms": 5.977061,
+      "scene": "Kaleidoscopic Infinity",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 5.629091,
+      "p95_ms": 6.458981,
+      "scene": "Kaleidoscopic Infinity",
+      "tier": "high"
+    },
+    {
+      "median_ms": 4.789727,
+      "p95_ms": 5.561865,
+      "scene": "Cosmic Odyssey",
+      "tier": "low"
+    },
+    {
+      "median_ms": 8.013164,
+      "p95_ms": 8.694221,
+      "scene": "Cosmic Odyssey",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 12.504111,
+      "p95_ms": 16.101201,
+      "scene": "Cosmic Odyssey",
+      "tier": "high"
+    }
+  ],
+  "gpu_frames": 30,
+  "gpu_height": 720,
+  "gpu_width": 1280,
+  "note": "Measured on this machine and adapter; the TDD's frame-rate targets are for benchmarked discrete GPUs.",
+  "stargate_version": "0.1.0",
+  "tool": "cargo xtask bench"
+}
