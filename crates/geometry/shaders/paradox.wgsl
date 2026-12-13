@@ -495,6 +495,15 @@ fn fs_main(in: VsFull) -> FsOut {
     sd.mat = -1.0;
     sd.sys = 0.0;
     var near = 0.0;
+    // The recursion's frame: at level λ the world is S^λ of the unit's
+    // frame (scale σ = s^λ, twist λθ). Everything measured in world units
+    // — tolerances, sample spacing, glow, haze, depth colour, the void's
+    // directions, the key light — is measured in that frame, so the
+    // re-expression by S⁻¹ (λ: 1 → 0) changes nothing on screen. Other
+    // variants have λ = 0: σ = 1 and no turn.
+    let lam = F.extra[14].y;
+    let sigma = pow(REC_S, lam);
+    let twist = -lam * REC_THETA;
     // The walker's up, carried by the ray through every doorway like its
     // direction, so lighting that refers to "up" agrees across the seam.
     var ray_up = normalize(F.extra[13].yzw + vec3(0.0, 1.0e-6, 0.0));
@@ -505,15 +514,17 @@ fn fs_main(in: VsFull) -> FsOut {
     var room = 0.0;
     var lap = 0.0;
     var hp = p;
-    let e_edge = 0.05 + 0.004 * F.extra[12].z;
+    let e_edge = (0.05 + 0.004 * F.extra[12].z) * sigma;
     for (var i = 0; i < MARCH_ITERS; i = i + 1) {
         var q = p;
         var k = vec3(0.0);
         if (shading) {
-            k = tetra(j);
+            // The sample directions turn with the recursion's frame too
+            // (at a kink the tetrahedral estimate depends on them).
+            k = rot_axis(tetra(j), REC_AXIS, -twist);
             let n_now = normalize(grad + vec3(0.0, 1.0e-6, 0.0));
-            let ee = select(e_edge * (1.0 + 0.004 * t), 0.004, j < 4);
-            q = select(hp + k * ee, hp + n_now * 0.4, j == 4);
+            let ee = select(e_edge * (1.0 + 0.004 * t / sigma), 0.004 * sigma, j < 4);
+            q = select(hp + k * ee, hp + n_now * 0.4 * sigma, j == 4);
         }
         let r = sdf(q);
         if (shading) {
@@ -531,16 +542,16 @@ fn fs_main(in: VsFull) -> FsOut {
             continue;
         }
         sd = r;
-        if (sd.d < 0.0015 * (1.0 + t)) {
+        if (sd.d < 0.0015 * (sigma + t)) {
             hit = true;
             shading = true;
             hp = p;
             continue;
         }
         if (i >= MAX_STEPS - 1) { break; }
-        let step = max(sd.d, 0.01);
+        let step = max(sd.d, 0.01 * sigma);
         // Near misses (small steps) glow faintly: silhouettes in the void.
-        near = near + exp(-sd.d * 6.0) * 0.012;
+        near = near + exp(-sd.d / sigma * 6.0) * 0.012;
         var crossed = false;
         if (crossings < MAX_PORTALS) {
             let c = portal_crossing(p, d, step);
@@ -558,40 +569,43 @@ fn fs_main(in: VsFull) -> FsOut {
             p = p + d * step;
             t = t + step;
         }
-        if (t > 160.0) { break; }
+        if (t > 160.0 * sigma) { break; }
     }
     var out: FsOut;
     if (probe_on()) {
         out.color = vec4(select(-1.0, t, hit), f32(crossings), select(-1.0, sd.mat, hit), 1.0);
         return out;
     }
+    // Distance and direction in the recursion's frame.
+    let tn = t / sigma;
+    let dn = rot_axis(d, REC_AXIS, twist);
     // The void: black, a few stars, a faint veil of colour.
-    let star = step(0.9965, hash1(floor(vec2(atan2(d.z, d.x), d.y) * 160.0) + u_seed()));
-    let veil = pow(0.5 + 0.5 * sin(3.0 * d.x + 2.0 * d.y + sin(4.0 * d.z + 0.3 * u_flow())), 6.0);
-    var col = palette(0.95) * star * 0.5 + palette(fract(0.3 + 0.2 * d.y)) * veil * 0.02 + F.palette[0].rgb * 0.08;
+    let star = step(0.9965, hash1(floor(vec2(atan2(dn.z, dn.x), dn.y) * 160.0) + u_seed()));
+    let veil = pow(0.5 + 0.5 * sin(3.0 * dn.x + 2.0 * dn.y + sin(4.0 * dn.z + 0.3 * u_flow())), 6.0);
+    var col = palette(0.95) * star * 0.5 + palette(fract(0.3 + 0.2 * dn.y)) * veil * 0.02 + F.palette[0].rgb * 0.08;
     if (hit) {
-        let n = normalize(grad + vec3(0.0, 1.0e-6, 0.0));
-        let facing = abs(dot(n, d));
-        let key = normalize(ray_up * 0.8 + vec3(0.3, 0.0, 0.4));
+        let n = rot_axis(normalize(grad + vec3(0.0, 1.0e-6, 0.0)), REC_AXIS, twist);
+        let facing = abs(dot(n, dn));
+        let key = normalize(rot_axis(ray_up, REC_AXIS, twist) * 0.8 + vec3(0.3, 0.0, 0.4));
         let diff = max(dot(n, key), 0.0);
-        let ao = 0.4 + 0.6 * clamp(room / 0.4, 0.0, 1.0);
+        let ao = 0.4 + 0.6 * clamp(room / (0.4 * sigma), 0.0, 1.0);
         // Iridescent surfaces: the colour coordinate follows the view angle
         // and the system; Geometry mapping: the system and the position
         // along it; depth: the ray length.
         let sysv = sd.sys;
-        let along = dot(hp, vec3(0.071, 0.053, 0.037));
+        let along = dot(rot_axis(hp, REC_AXIS, twist) / sigma, vec3(0.071, 0.053, 0.037));
         // One spectral region per structural system (a chord change
         // recolours whole systems, not stripes across them).
-        let mapped = color_at(fract(0.17 * sysv + 0.45 * (1.0 - facing) + 0.06 * sin(along * 3.0)), fract(0.137 * sysv + 0.05), t);
+        let mapped = color_at(fract(0.17 * sysv + 0.45 * (1.0 - facing) + 0.06 * sin(along * 3.0)), fract(0.137 * sysv + 0.05), tn);
         let light = system_light(sysv);
         col = mapped * (0.05 + 0.55 * diff + 0.15 * (1.0 - facing)) * ao * (0.6 + 0.7 * u_band(2));
         // Emissive edges, widening with distance; ripples of light run out
         // along them with the flow; the system's peak and pitch classes
         // light them. The residual distance at the hit point is removed
         // from the sum (it bands with the march's convergence).
-        let edge = smoothstep(0.08, 0.6, (lap - 4.0 * sd.d) / (4.0 * e_edge * (1.0 + 0.004 * t)));
-        let wave = pow(0.5 + 0.5 * sin(TAU * (t / 6.0 - 2.5 * u_flow())), 12.0);
-        let edge_col = color_at(fract(0.21 * sysv + 0.6), fract(0.137 * sysv + 0.31), t);
+        let edge = smoothstep(0.08, 0.6, (lap - 4.0 * sd.d) / (4.0 * e_edge * (1.0 + 0.004 * tn)));
+        let wave = pow(0.5 + 0.5 * sin(TAU * (tn / 6.0 - 2.5 * u_flow())), 12.0);
+        let edge_col = color_at(fract(0.21 * sysv + 0.6), fract(0.137 * sysv + 0.31), tn);
         col = col + edge_col * edge * (0.35 + light + 1.4 * u_pulse() + 2.0 * wave * (u_ripple() + 0.6 * u_onset()));
         // The doorway frames answer the onsets.
         if (sd.mat == 4.0) {
@@ -602,7 +616,7 @@ fn fs_main(in: VsFull) -> FsOut {
     col = col + palette(0.8) * near * (0.3 + 1.2 * u_pulse());
     // Atmospheric perspective toward a dark haze (walker units).
     let haze = F.palette[0].rgb * 0.12 + palette(0.3) * 0.015;
-    col = mix(haze, col, exp(-select(160.0, t, hit) * F.extra[12].z * (0.006 + 0.03 * F.extra[12].w)));
+    col = mix(haze, col, exp(-select(160.0, tn, hit) * F.extra[12].z * (0.006 + 0.03 * F.extra[12].w)));
     out.color = vec4(finite3(col), 1.0);
     return out;
 }
