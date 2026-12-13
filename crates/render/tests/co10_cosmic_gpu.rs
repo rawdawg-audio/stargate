@@ -47,7 +47,7 @@ fn the_kernel_draws_bodies_and_asteroids_where_the_twin_finds_them() {
     let Some(g) = common::gpu() else { return };
     let limits = QualityLimits { render_scale: 1.0, ..QualityLimits::for_tier(Quality::Medium) };
     let (w, h) = (128u32, 72u32);
-    let mut total_hits = 0usize;
+    let mut totals = [[0usize; 2]; 3];
     for variant in 0..4 {
         let mut p = ParamValues::default();
         p.select_scene(SceneId::CosmicOdyssey);
@@ -57,7 +57,9 @@ fn the_kernel_draws_bodies_and_asteroids_where_the_twin_finds_them() {
         p.set(ParamId::Symmetry, 100.0);
         p.set(ParamId::Scale, 1.5);
         let prefs = Prefs::default();
-        let (mut agree, mut compared, mut hits) = (0usize, 0usize, 0usize);
+        // (pixels, agreeing) for every surface, asteroids, and pixels where
+        // two or more surfaces lie along the ray.
+        let (mut surface, mut rock, mut overlap) = ([0usize; 2], [0usize; 2], [0usize; 2]);
         // The renderer and a twin driver see the same history (a render
         // every frame); compared every second.
         let mut r = Renderer::new(g.clone()).unwrap();
@@ -114,45 +116,55 @@ fn the_kernel_draws_bodies_and_asteroids_where_the_twin_finds_them() {
                     let d: [f64; 3] = std::array::from_fn(|i| cr[i] * x + cu[i] * y + cf[i] * focal);
                     let n = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
                     let rd = [d[0] / n, d[1] / n, d[2] / n];
-                    let mut best: Option<(f64, f64)> = None;
-                    for b in &bodies {
-                        if let Some(hit) = probe_body(ro, rd, b, scale) {
-                            if best.is_none_or(|bb| hit.0 < bb.0) {
-                                best = Some(hit);
-                            }
-                        }
-                    }
-                    for k in &rocks {
-                        if let Some(t) = ray_rock(ro, rd, k, phase) {
-                            if best.is_none_or(|bb| t < bb.0) {
-                                best = Some((t, 21.0));
-                            }
-                        }
-                    }
+                    // Every surface the ray meets: the nearest must win.
+                    let mut found: Vec<(f64, f64)> = bodies.iter().filter_map(|b| probe_body(ro, rd, b, scale)).collect();
+                    found.extend(rocks.iter().filter_map(|k| ray_rock(ro, rd, k, phase)).map(|t| (t, 21.0)));
+                    let best = found.iter().copied().min_by(|a, b| a.0.total_cmp(&b.0));
                     let i = ((py * w + pxl) * 4) as usize;
                     let (gt, gc) = (px[i] as f64, px[i + 1] as f64);
-                    compared += 1;
                     let ok = match best {
                         None => gc < 0.5,
                         // Half-float storage of t: relative tolerance.
                         Some((t, c)) => (gc - c).abs() < 0.5 && (gt - t).abs() <= 0.01 * t + 0.05,
                     };
-                    if best.is_some() {
-                        hits += 1;
+                    if best.is_none() && gc < 0.5 {
+                        continue;
                     }
-                    agree += ok as usize;
+                    // Only pixels where either side drew a surface count.
+                    let tally = |k: &mut [usize; 2]| {
+                        k[0] += 1;
+                        k[1] += ok as usize;
+                    };
+                    tally(&mut surface);
+                    if best.is_some_and(|b| b.1 == 21.0) || (best.is_none() && (gc - 21.0).abs() < 0.5) {
+                        tally(&mut rock);
+                    }
+                    if found.len() >= 2 {
+                        tally(&mut overlap);
+                    }
                 }
             }
         }
-        let frac = agree as f64 / compared as f64;
+        let pct = |k: [usize; 2]| 100.0 * k[1] as f64 / k[0].max(1) as f64;
         println!(
-            "variant {variant}: {hits} surface pixels of {compared} ({:.1}%), {:.2}% agree with the twin",
-            100.0 * hits as f64 / compared as f64,
-            100.0 * frac
+            "variant {variant}: {} surface pixels ({:.2}% agree), {} asteroid ({:.2}%), {} where surfaces overlap ({:.2}%)",
+            surface[0],
+            pct(surface),
+            rock[0],
+            pct(rock),
+            overlap[0],
+            pct(overlap)
         );
         // Silhouette pixels may round differently between f32 and f64.
-        assert!(frac > 0.995, "variant {variant}: GPU differs from the twin on {:.2}% of pixels", 100.0 * (1.0 - frac));
-        total_hits += hits;
+        assert!(pct(surface) > 98.0, "variant {variant}: the kernel's surfaces differ from the twin's");
+        assert!(rock[0] == 0 || pct(rock) > 97.0, "variant {variant}: the kernel's asteroids differ from the twin's");
+        assert!(overlap[0] == 0 || pct(overlap) > 97.0, "variant {variant}: the kernel orders overlapping surfaces wrongly");
+        for (t, k) in totals.iter_mut().zip([surface, rock, overlap]) {
+            t[0] += k[0];
+            t[1] += k[1];
+        }
     }
-    assert!(total_hits > 2000, "too few surface pixels to compare ({total_hits})");
+    let [surface, rock, overlap] = totals;
+    println!("all variants: {} surface, {} asteroid, {} overlap pixels compared", surface[0], rock[0], overlap[0]);
+    assert!(surface[0] > 5000 && rock[0] > 300 && overlap[0] > 300, "too little to compare: {totals:?}");
 }
