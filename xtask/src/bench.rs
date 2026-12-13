@@ -177,6 +177,7 @@ pub fn soak(args: &crate::Args) -> Result<(), String> {
     let mut samples: Vec<(f64, u64)> = Vec::new();
     let (mut frames, mut switches, mut last_sample) = (0u64, 0u64, Instant::now() - Duration::from_secs(3600));
     let mut scene_i = 0usize;
+    let (mut palette_i, mut palette_changes) = (0usize, 0u64);
     while start.elapsed() < end {
         let scene = SceneId::ALL[scene_i % SceneId::ALL.len()];
         let variant = (scene_i / SceneId::ALL.len()) % scene.variant_count();
@@ -186,6 +187,17 @@ pub fn soak(args: &crate::Args) -> Result<(), String> {
         p.set(ParamId::Seed, (scene_i % 65_536) as f64);
         let mut sim = Simulation::with_params(&p);
         for k in 0..60 {
+            // A palette and colour-mapping change every 10 frames: every
+            // palette table (classic and transfer maps) is uploaded again
+            // and again while the scenes switch.
+            if k % 10 == 0 {
+                let i = palette_i;
+                p.select_palette(i % sg_core::params::PALETTE_COUNT);
+                p.set(ParamId::ColorMapping, (i % 6) as f64);
+                p.set(ParamId::SpectralColor, if i % 2 == 0 { 0.0 } else { 60.0 });
+                palette_i += 1;
+                palette_changes += 1;
+            }
             let vs = sim.step(&StepInput { params: &p, routes: &routes, prefs: &prefs, features: None, dt: 1.0 / 30.0, view: [0.0, 0.0] });
             let (w, h) = sizes[(k / 10 + scene_i) % sizes.len()];
             r.render(&vs, &limits, w, h).map_err(|e| format!("{} at frame {frames}: {e}", scene.name()))?;
@@ -198,7 +210,11 @@ pub fn soak(args: &crate::Args) -> Result<(), String> {
             last_sample = Instant::now();
             if let Some(b) = rss_bytes() {
                 let t = start.elapsed().as_secs_f64();
-                println!("{:7.1} s  {frames:8} frames  {switches:6} scene switches  RSS {:.1} MiB", t, b as f64 / 1048576.0);
+                println!(
+                    "{:7.1} s  {frames:8} frames  {switches:6} scene switches  {palette_changes:6} palette changes  RSS {:.1} MiB",
+                    t,
+                    b as f64 / 1048576.0
+                );
                 samples.push((t, b));
             }
         }
@@ -218,7 +234,7 @@ pub fn soak(args: &crate::Args) -> Result<(), String> {
     };
     let report = json!({
         "tool": "cargo xtask soak", "stargate_version": sg_core::VERSION, "adapter": adapter, "minutes": minutes,
-        "frames": frames, "scene_switches": switches, "rss_samples": samples.iter().map(|s| json!({"t": s.0, "rss": s.1})).collect::<Vec<_>>(),
+        "frames": frames, "scene_switches": switches, "palette_changes": palette_changes, "rss_samples": samples.iter().map(|s| json!({"t": s.0, "rss": s.1})).collect::<Vec<_>>(),
         "growth_mib_after_warmup": verdict,
     });
     std::fs::write(out.join("soak.json"), serde_json::to_vec_pretty(&report).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
