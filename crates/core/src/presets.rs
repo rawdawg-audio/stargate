@@ -70,6 +70,9 @@ fn r_beyond() -> Vec<Route> {
         Route::new(Source::Rms, Dest::Exposure, 0.25, 0.6),
         Route::new(Source::HighMid, Dest::Detail, 0.25, 1.0),
         Route::new(Source::Onset, Dest::Ripple, 0.35, 0.4).curve(Curve::Linear),
+        // Revised in 0.2: a chord change displaces the planes.
+        Route::new(Source::MusicalChange, Dest::Deformation, 0.35, 0.05).curve(Curve::Linear),
+        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.5, 0.1),
     ]
 }
 fn r_europa() -> Vec<Route> {
@@ -90,6 +93,9 @@ fn r_bulb() -> Vec<Route> {
         Route::new(Source::Rms, Dest::Exposure, 0.25, 0.6),
         Route::new(Source::Harmonicity, Dest::Symmetry, 0.30, 2.0),
         Route::new(Source::Onset, Dest::Ripple, 0.30, 0.4),
+        // Revised in 0.2: a chord change twists the spherical angles.
+        Route::new(Source::MusicalChange, Dest::Deformation, 0.3, 0.05).curve(Curve::Linear),
+        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.5, 0.1),
     ]
 }
 fn r_cathedral() -> Vec<Route> {
@@ -114,6 +120,9 @@ fn r_euclid() -> Vec<Route> {
         Route::new(Source::Centroid, Dest::Warmth, 0.40, 2.0).bipolar(),
         Route::new(Source::Rms, Dest::Exposure, 0.25, 0.6),
         Route::new(Source::HighMid, Dest::Symmetry, 0.25, 1.0),
+        // Revised in 0.2: a chord change bends the plane itself.
+        Route::new(Source::MusicalChange, Dest::Curvature, 0.3, 0.05).curve(Curve::Linear),
+        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.5, 0.1),
     ]
 }
 fn r_horizon() -> Vec<Route> {
@@ -124,6 +133,9 @@ fn r_horizon() -> Vec<Route> {
         Route::new(Source::Centroid, Dest::Warmth, 0.45, 2.0).bipolar(),
         Route::new(Source::Rms, Dest::Exposure, 0.25, 0.8),
         Route::new(Source::Evolution, Dest::Travel, 0.25, 3.0),
+        // Revised in 0.2: a chord change changes the radius of the 3-sphere.
+        Route::new(Source::MusicalChange, Dest::Curvature, 0.3, 0.05).curve(Curve::Linear),
+        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.5, 0.1),
     ]
 }
 fn r_fourth() -> Vec<Route> {
@@ -134,6 +146,11 @@ fn r_fourth() -> Vec<Route> {
         Route::new(Source::Rms, Dest::Density, 0.30, 0.6),
         Route::new(Source::Centroid, Dest::Warmth, 0.40, 2.0).bipolar(),
         Route::new(Source::Onset, Dest::Deformation, 0.40, 0.3).curve(Curve::Linear),
+        // Revised in 0.2: a chord change moves the 4D eye and turns the
+        // w-planes faster.
+        Route::new(Source::MusicalChange, Dest::Scale, 0.3, 0.05).curve(Curve::Linear),
+        Route::new(Source::MusicalChange, Dest::Rotation, 0.4, 0.05).curve(Curve::Linear),
+        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.5, 0.1),
     ]
 }
 fn r_mobius() -> Vec<Route> {
@@ -143,6 +160,9 @@ fn r_mobius() -> Vec<Route> {
         Route::new(Source::Centroid, Dest::Warmth, 0.45, 2.0).bipolar(),
         Route::new(Source::Evolution, Dest::Travel, 0.30, 3.0),
         Route::new(Source::Rms, Dest::Exposure, 0.20, 0.6),
+        // Revised in 0.2: a chord change ripples the surface.
+        Route::new(Source::MusicalChange, Dest::Deformation, 0.4, 0.05).curve(Curve::Linear),
+        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.5, 0.1),
     ]
 }
 fn r_klein() -> Vec<Route> {
@@ -152,6 +172,9 @@ fn r_klein() -> Vec<Route> {
         Route::new(Source::Width, Dest::Rotation, 0.30, 2.0),
         Route::new(Source::Centroid, Dest::Warmth, 0.40, 2.0).bipolar(),
         Route::new(Source::Onset, Dest::Ripple, 0.35, 0.4),
+        // Revised in 0.2: a chord change ripples the surface.
+        Route::new(Source::MusicalChange, Dest::Deformation, 0.4, 0.05).curve(Curve::Linear),
+        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.5, 0.1),
     ]
 }
 fn r_stairway() -> Vec<Route> {
@@ -220,10 +243,11 @@ fn r_kaleido() -> Vec<Route> {
 }
 /// Cosmic Odyssey routes: the engine itself accelerates the flight with
 /// fast level, bass and its attacks and surges on musical changes; these
-/// add glow on accents, ripples on high transients, longer streaks on
+/// push the Travel control on musical changes, and add glow on accents, ripples on high transients, longer streaks on
 /// onsets, nebula volume from the low mids and colour from the spectrum.
 fn r_cosmic() -> Vec<Route> {
     vec![
+        Route::new(Source::MusicalChange, Dest::Travel, 0.3, 0.05).curve(Curve::Linear),
         Route::new(Source::Dynamics, Dest::Pulse, 0.9, 0.05).curve(Curve::Linear),
         Route::new(Source::HighAttack, Dest::Ripple, 0.5, 0.05).curve(Curve::Linear),
         Route::new(Source::Onset, Dest::Deformation, 0.3, 0.15).curve(Curve::Linear),
@@ -247,6 +271,9 @@ fn r_attractor() -> Vec<Route> {
         Route::new(Source::LowMid, Dest::Density, 0.30, 1.5),
         Route::new(Source::Width, Dest::Rotation, 0.30, 2.0),
         Route::new(Source::Onset, Dest::Exposure, 0.15, 0.4),
+        // Revised in 0.2: a chord change moves the system's parameter
+        // (within its chaotic intervals): the orbit reshapes.
+        Route::new(Source::MusicalChange, Dest::Scale, 0.2, 0.05).curve(Curve::Linear),
     ]
 }
 fn r_ocean() -> Vec<Route> {
@@ -279,6 +306,9 @@ fn r_well() -> Vec<Route> {
         // nothing in this engine; the balance tilts the view instead.
         Route::new(Source::Balance, Dest::Rotation, 0.40, 2.0).bipolar(),
         Route::new(Source::HighMid, Dest::Density, 0.25, 1.0),
+        // Revised in 0.2: a chord change widens the Einstein ring.
+        Route::new(Source::MusicalChange, Dest::Scale, 0.35, 0.05).curve(Curve::Linear),
+        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.5, 0.1),
     ]
 }
 fn r_before() -> Vec<Route> {
@@ -288,6 +318,9 @@ fn r_before() -> Vec<Route> {
         Route::new(Source::Balance, Dest::Asymmetry, 0.50, 2.0).bipolar(),
         Route::new(Source::Evolution, Dest::Travel, 0.20, 5.0),
         Route::new(Source::Centroid, Dest::Warmth, 0.30, 4.0).bipolar(),
+        // Revised in 0.2: a chord change displaces the planes.
+        Route::new(Source::MusicalChange, Dest::Deformation, 0.35, 0.05).curve(Curve::Linear),
+        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.5, 0.1),
     ]
 }
 fn r_liturgy() -> Vec<Route> {
@@ -298,6 +331,9 @@ fn r_liturgy() -> Vec<Route> {
         Route::new(Source::Centroid, Dest::Warmth, 0.40, 6.0).bipolar(),
         Route::new(Source::Rms, Dest::Exposure, 0.20, 6.0),
         Route::new(Source::Harmonicity, Dest::Symmetry, 0.25, 6.0),
+        // Revised in 0.2: a chord change bends the plane itself.
+        Route::new(Source::MusicalChange, Dest::Curvature, 0.25, 0.05).curve(Curve::Linear),
+        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.5, 0.1),
     ]
 }
 
@@ -327,8 +363,8 @@ pub static FACTORY: [FactoryPreset; 30] = [
         name: "Beyond the Infinite",
         scene: S::SlitGate,
         variant: 0,
-        character: "Indigo/gold ribbons, low speed, sub and centroid, endless forward travel",
-        set: &[(P::Palette, 0.0), (P::Motion, 0.3), (P::Travel, 0.3), (P::Hue, 215.0), (P::Density, 50.0)],
+        character: "Indigo/gold ribbons, low speed, sub and centroid, endless forward travel; chords displace the planes and colour the ribbons (revised 0.2)",
+        set: &[(P::Palette, 0.0), (P::Motion, 0.3), (P::Travel, 0.3), (P::Hue, 215.0), (P::Density, 50.0), (P::SpectralColor, 45.0)],
         routes: r_beyond,
     },
     FactoryPreset {
@@ -343,8 +379,8 @@ pub static FACTORY: [FactoryPreset; 30] = [
         name: "Recursive Revelation",
         scene: S::Mandelbulb,
         variant: 0,
-        character: "Softly lit branching volumes, detail from entropy, bass to scale",
-        set: &[(P::Palette, 5.0), (P::Motion, 0.25), (P::Detail, 55.0), (P::Exposure, -0.3), (P::Density, 30.0)],
+        character: "Softly lit branching volumes, detail from entropy, bass to scale; chords twist the angles and colour the branches (revised 0.2)",
+        set: &[(P::Palette, 5.0), (P::Motion, 0.25), (P::Detail, 55.0), (P::Exposure, -0.3), (P::Density, 30.0), (P::SpectralColor, 45.0)],
         routes: r_bulb,
     },
     FactoryPreset {
@@ -368,15 +404,15 @@ pub static FACTORY: [FactoryPreset; 30] = [
         name: "Euclid Was Wrong",
         scene: S::HyperbolicLabyrinth,
         variant: 0,
-        character: "Tessellated arches, audio to R and deformation, gentle geodesic travel",
-        set: &[(P::Palette, 0.0), (P::Travel, 0.2), (P::CurvatureRadius, 1.0), (P::Deformation, 30.0), (P::Hue, 230.0)],
+        character: "Tessellated arches, audio to R and deformation, gentle geodesic travel; chords bend the plane and colour the rooms (revised 0.2)",
+        set: &[(P::Palette, 0.0), (P::Travel, 0.2), (P::CurvatureRadius, 1.0), (P::Deformation, 30.0), (P::Hue, 230.0), (P::SpectralColor, 45.0)],
         routes: r_euclid,
     },
     FactoryPreset {
         name: "No End to the Horizon",
         scene: S::SphericalContinuum,
         variant: 0,
-        character: "Great-circle navigation, curved-light repeat, warm soft glow",
+        character: "Great-circle navigation, curved-light repeat, warm soft glow; chords change the radius of the space (revised 0.2)",
         set: &[(P::Palette, 6.0), (P::Travel, 0.18), (P::CurvatureRadius, 1.5), (P::Hue, 30.0), (P::Bloom, 30.0)],
         routes: r_horizon,
     },
@@ -384,24 +420,24 @@ pub static FACTORY: [FactoryPreset; 30] = [
         name: "The Fourth Coordinate",
         scene: S::Hyperspace,
         variant: 0,
-        character: "Tesseract with selectable higher polytopes, XW/YW rotation",
-        set: &[(P::Palette, 3.0), (P::DimensionRotation, 0.35), (P::Motion, 0.3), (P::Symmetry, 20.0), (P::Density, 60.0)],
+        character: "Tesseract with selectable higher polytopes, XW/YW rotation; chords move the 4D eye, spin the w-planes and colour the edges (revised 0.2)",
+        set: &[(P::Palette, 3.0), (P::DimensionRotation, 0.35), (P::Motion, 0.3), (P::Symmetry, 20.0), (P::Density, 60.0), (P::SpectralColor, 65.0)],
         routes: r_fourth,
     },
     FactoryPreset {
         name: "The Non-Orientable Universe",
         scene: S::OneSidedUniverse,
         variant: 0,
-        character: "Travelling coloured markers on a Möbius strip, low-mid to thickness",
-        set: &[(P::Palette, 1.0), (P::Motion, 0.3), (P::Symmetry, 40.0), (P::Density, 70.0)],
+        character: "Travelling coloured markers on a Möbius strip, low-mid to thickness; chords ripple and colour the surface (revised 0.2)",
+        set: &[(P::Palette, 1.0), (P::Motion, 0.3), (P::Symmetry, 40.0), (P::Density, 70.0), (P::SpectralColor, 45.0)],
         routes: r_mobius,
     },
     FactoryPreset {
         name: "Klein Paradox",
         scene: S::OneSidedUniverse,
         variant: 1,
-        character: "Immersed Klein bottle, visible continuity and self-intersection",
-        set: &[(P::Palette, 5.0), (P::Motion, 0.25), (P::Symmetry, 30.0), (P::Density, 55.0), (P::Hue, 260.0)],
+        character: "Immersed Klein bottle, visible continuity and self-intersection; chords ripple and colour the surface (revised 0.2)",
+        set: &[(P::Palette, 5.0), (P::Motion, 0.25), (P::Symmetry, 30.0), (P::Density, 55.0), (P::Hue, 260.0), (P::SpectralColor, 45.0)],
         routes: r_klein,
     },
     FactoryPreset {
@@ -425,7 +461,7 @@ pub static FACTORY: [FactoryPreset; 30] = [
         name: "A Strange Attractor Called Home",
         scene: S::ChaoticAttractor,
         variant: 0,
-        character: "Slowly flowing Lorenz trails, stable integration",
+        character: "Slowly flowing Lorenz trails, stable integration; chords reshape the orbit within its chaotic range (revised 0.2)",
         set: &[(P::Palette, 1.0), (P::Motion, 0.4), (P::Density, 70.0), (P::Detail, 60.0), (P::Feedback, 20.0)],
         routes: r_attractor,
     },
@@ -449,15 +485,15 @@ pub static FACTORY: [FactoryPreset; 30] = [
         name: "Well of Eternity",
         scene: S::CurvatureWell,
         variant: 0,
-        character: "Warped rings, finite lens near the centre, bass deflection",
-        set: &[(P::Palette, 6.0), (P::Motion, 0.25), (P::Deformation, 40.0), (P::Density, 50.0)],
+        character: "Warped rings, finite lens near the centre, bass deflection; chords widen the ring and colour the disk (revised 0.2)",
+        set: &[(P::Palette, 6.0), (P::Motion, 0.25), (P::Deformation, 40.0), (P::Density, 50.0), (P::SpectralColor, 45.0)],
         routes: r_well,
     },
     FactoryPreset {
         name: "Before Creation",
         scene: S::SlitGate,
         variant: 1,
-        character: "Nearly dark palette, very slow emergence, wide stereo ribbons",
+        character: "Nearly dark palette, very slow emergence, wide stereo ribbons; chords colour the ribbons (Drone; revised 0.2)",
         set: &[
             (P::Palette, 4.0),
             (P::Motion, 0.1),
@@ -465,6 +501,8 @@ pub static FACTORY: [FactoryPreset; 30] = [
             (P::Exposure, -1.6),
             (P::StereoInfluence, 80.0),
             (P::Responsiveness, 6.0),
+            (P::ResponseProfile, 1.0),
+            (P::SpectralColor, 45.0),
         ],
         routes: r_before,
     },
@@ -472,8 +510,16 @@ pub static FACTORY: [FactoryPreset; 30] = [
         name: "Interstellar Liturgy",
         scene: S::HyperbolicLabyrinth,
         variant: 1,
-        character: "Sustained ambient tail, 6 s response, violet/gold arches and depth",
-        set: &[(P::Palette, 5.0), (P::Responsiveness, 6.0), (P::Travel, 0.12), (P::CurvatureRadius, 1.8), (P::Hue, 280.0)],
+        character: "Sustained ambient tail, 6 s response, violet/gold arches and depth; chords bend the plane (Drone; revised 0.2)",
+        set: &[
+            (P::Palette, 5.0),
+            (P::ResponseProfile, 1.0),
+            (P::Responsiveness, 6.0),
+            (P::Travel, 0.12),
+            (P::CurvatureRadius, 1.8),
+            (P::Hue, 280.0),
+            (P::SpectralColor, 45.0),
+        ],
         routes: r_liturgy,
     },
     FactoryPreset {
