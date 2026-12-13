@@ -267,18 +267,34 @@ fn hall_sdf(p: vec3<f32>) -> Sd {
 // flight of six steps, in a frame with its own up-axis, turned about that
 // axis by the configuration phase. Bounding radius 6·CL.
 
+// Cluster centres and up-axes. Select chains, not local arrays: a local
+// array indexed by the loop counter becomes an indexable temporary in
+// HLSL, which an older WARP (Windows Server 2022) handled so slowly
+// inside the march that the D3D12 watchdog reset the adapter.
 fn cluster_centre(v: i32, c: i32) -> vec3<f32> {
     if (v == 2) {
-        let t = array<vec3<f32>, 6>(vec3(6.0, 40.0, 5.0), vec3(14.0, -8.0, 41.0), vec3(22.0, -38.0, -10.0), vec3(10.0, 25.0, -35.0), vec3(26.0, -26.0, 29.0), vec3(3.0, -31.0, -34.0));
-        return t[c];
+        var t = vec3(3.0, -31.0, -34.0);
+        t = select(t, vec3(26.0, -26.0, 29.0), c == 4);
+        t = select(t, vec3(10.0, 25.0, -35.0), c == 3);
+        t = select(t, vec3(22.0, -38.0, -10.0), c == 2);
+        t = select(t, vec3(14.0, -8.0, 41.0), c == 1);
+        return select(t, vec3(6.0, 40.0, 5.0), c == 0);
     }
-    let t = array<vec3<f32>, 6>(vec3(54.0, 11.0, 8.0), vec3(-40.0, 30.0, 35.0), vec3(8.0, -24.0, -51.0), vec3(40.0, -8.0, 40.0), vec3(-51.0, 5.0, -22.0), vec3(13.0, 40.0, -40.0));
-    return t[c];
+    var t = vec3(13.0, 40.0, -40.0);
+    t = select(t, vec3(-51.0, 5.0, -22.0), c == 4);
+    t = select(t, vec3(40.0, -8.0, 40.0), c == 3);
+    t = select(t, vec3(8.0, -24.0, -51.0), c == 2);
+    t = select(t, vec3(-40.0, 30.0, 35.0), c == 1);
+    return select(t, vec3(54.0, 11.0, 8.0), c == 0);
 }
 
 fn cluster_up(c: i32) -> vec3<f32> {
-    let t = array<vec3<f32>, 6>(vec3(0.0, 1.0, 0.0), vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0), vec3(0.0, -1.0, 0.0), vec3(0.0, 0.0, 1.0), vec3(-1.0, 0.0, 0.0));
-    return t[c];
+    var t = vec3(-1.0, 0.0, 0.0);
+    t = select(t, vec3(0.0, 0.0, 1.0), c == 4);
+    t = select(t, vec3(0.0, -1.0, 0.0), c == 3);
+    t = select(t, vec3(0.0, 0.0, -1.0), c == 2);
+    t = select(t, vec3(1.0, 0.0, 0.0), c == 1);
+    return select(t, vec3(0.0, 1.0, 0.0), c == 0);
 }
 
 // The cluster unit (up = +y), in units of CL.

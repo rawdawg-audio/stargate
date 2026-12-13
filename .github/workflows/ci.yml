@@ -107,8 +107,14 @@ jobs:
             echo "::error::engines that failed on WARP:$failed"
             exit 1
           fi
+      # One test at a time: every test's device lives on the same software
+      # adapter (WARP draws with all cores), so parallel tests slow each
+      # other's draws toward the watchdog, and an adapter reset takes every
+      # device in the process with it, failing tests that did nothing wrong.
       - name: Test (the whole workspace; GPU on WARP)
         if: ${{ !cancelled() }}
+        env:
+          RUST_TEST_THREADS: "1"
         run: cargo test --workspace --locked --no-fail-fast 2>&1 | tee test.log
       - name: Release build
         run: cargo build --workspace --release --locked

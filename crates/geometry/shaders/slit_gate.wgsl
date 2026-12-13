@@ -36,10 +36,34 @@ fn ribbon_tint(b: i32, u: f32, depth: f32) -> vec3<f32> {
     return color_at(0.30 + 0.62 * f32(b) / 6.0 + 0.18 * (u_centroid() - 0.5), u, depth);
 }
 
+// The seven ribbon tints travel as plain values and are picked by a
+// select chain: a function-local array indexed by the ribbon (and passed
+// by value per slit sample) becomes an indexable temporary in HLSL, which
+// an older WARP (Windows Server 2022) failed on.
+struct Tints {
+    t0: vec3<f32>,
+    t1: vec3<f32>,
+    t2: vec3<f32>,
+    t3: vec3<f32>,
+    t4: vec3<f32>,
+    t5: vec3<f32>,
+    t6: vec3<f32>,
+};
+
+fn tint_of(t: Tints, b: i32) -> vec3<f32> {
+    var c = t.t6;
+    c = select(c, t.t5, b == 5);
+    c = select(c, t.t4, b == 4);
+    c = select(c, t.t3, b == 3);
+    c = select(c, t.t2, b == 2);
+    c = select(c, t.t1, b == 1);
+    return select(c, t.t0, b == 0);
+}
+
 // The artwork on the planes at transverse coordinate u (periodic, 0…1) and
 // longitudinal coordinate v (along the travel axis), with the ribbons'
 // tints. `contrast` fades the slit pattern where it would alias.
-fn artwork(u_in: f32, v: f32, contrast: f32, radial: bool, tints: array<vec3<f32>, 7>) -> vec3<f32> {
+fn artwork(u_in: f32, v: f32, contrast: f32, radial: bool, tints: Tints) -> vec3<f32> {
     var u = fold_u(u_in);
     // Entropy-driven angular disorder.
     // (Periodic in v with the artwork period, so travel can wrap.)
@@ -60,7 +84,7 @@ fn artwork(u_in: f32, v: f32, contrast: f32, radial: bool, tints: array<vec3<f32
         let phase = 0.5 + 0.5 * cos(TAU * (v / period + 0.13 * f32(b)));
         let slits = mix(0.55, pow(phase, 6.0), contrast);
         let energy = 0.10 + 1.6 * lvl;
-        col = col + tints[b] * energy * prof * slits;
+        col = col + tint_of(tints, b) * energy * prof * slits;
     }
     // A faint field of fine slits between the ribbons.
     let fine = pow(0.5 + 0.5 * cos(TAU * v * 3.0), 24.0) * contrast;
@@ -104,9 +128,17 @@ fn fs_main(in: VsFull) -> FsOut {
     // Integrate along the moving slit: bounded samples.
     let n = clamp(i32(mix(4.0, f32(u_steps()) * 0.25, u_detail())), 2, 40);
     let uf = fold_u(u);
-    var tints: array<vec3<f32>, 7>;
+    // One loop (one inlined colour lookup) fills the seven tints.
+    var tints: Tints;
     for (var b = 0; b < 7; b = b + 1) {
-        tints[b] = ribbon_tint(b, uf, z);
+        let c = ribbon_tint(b, uf, z);
+        if (b == 0) { tints.t0 = c; }
+        if (b == 1) { tints.t1 = c; }
+        if (b == 2) { tints.t2 = c; }
+        if (b == 3) { tints.t3 = c; }
+        if (b == 4) { tints.t4 = c; }
+        if (b == 5) { tints.t5 = c; }
+        if (b == 6) { tints.t6 = c; }
     }
     var acc = vec3(0.0);
     for (var k = 0; k < 40; k = k + 1) {
