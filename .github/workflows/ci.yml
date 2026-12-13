@@ -91,7 +91,24 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # WARP compiles a shader on its first run, on the GPU timeline, and the
+      # runner's WARP is older than a desktop's: every engine is compiled and
+      # drawn once in its own process, with its first-frame and warm times,
+      # so a kernel that takes the adapter down is named and cannot hide the
+      # others. The tests run even when this step fails.
+      - name: GPU smoke on WARP (each engine in its own process)
+        run: |
+          set -uo pipefail
+          failed=""
+          for s in $(seq 0 14); do
+            cargo xtask gpu-smoke --scene "$s" 2>&1 | grep -v "visible adapter" || failed="$failed $s"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::engines that failed on WARP:$failed"
+            exit 1
+          fi
       - name: Test (the whole workspace; GPU on WARP)
+        if: ${{ !cancelled() }}
         run: cargo test --workspace --locked --no-fail-fast 2>&1 | tee test.log
       - name: Release build
         run: cargo build --workspace --release --locked

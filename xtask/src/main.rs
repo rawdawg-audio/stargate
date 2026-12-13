@@ -62,7 +62,8 @@ const HELP: &str = "cargo xtask <command> [options]
          [--fps 30] [--width 1280] [--height 720] [--seconds 10] [--quality low|medium|high]
          [--max-bytes N] [--overwrite]
   visual-smoke [--all-scenes] [--out artifacts/visual-smoke] [--width 640] [--height 360] [--seconds 3]
-  gpu-smoke    (SG_REQUIRE_GPU=1 makes a missing adapter a failure)
+  gpu-smoke [--scene N]  every engine (or engine N) compiled and rendered once, with first-frame and warm times
+               (SG_REQUIRE_GPU=1 makes a missing adapter a failure)
   still --scene N [--variant N] [--seconds 3] [--audio KIND] [--out FILE] [--<control> VALUE]
   package [--target TRIPLE] [--out dist] [--no-build]
   install --from <package dir> [--clap-dir DIR] [--vst3-dir DIR]

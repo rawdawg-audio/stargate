@@ -69,9 +69,25 @@ fn de(p: vec3<f32>) -> vec2<f32> {
     return mandelbox(p);
 }
 
+// The four tetrahedral sample directions.
+fn tetra(j: i32) -> vec3<f32> {
+    if (j == 0) { return vec3(1.0, -1.0, -1.0); }
+    if (j == 1) { return vec3(-1.0, -1.0, 1.0); }
+    if (j == 2) { return vec3(-1.0, 1.0, -1.0); }
+    return vec3(1.0, 1.0, 1.0);
+}
+
+// Tetrahedral gradient. The samples share one loop, so the distance
+// estimate (two fold loops) is inlined once here, not four times: HLSL
+// compilers inline every call, and WARP compiles a shader on its first
+// run, on the GPU timeline, where an older WARP lost the device.
 fn normal_at(p: vec3<f32>, h: f32) -> vec3<f32> {
-    let k = vec2(1.0, -1.0);
-    return normalize(k.xyy * de(p + k.xyy * h).x + k.yyx * de(p + k.yyx * h).x + k.yxy * de(p + k.yxy * h).x + k.xxx * de(p + k.xxx * h).x);
+    var g = vec3(0.0);
+    for (var j = 0; j < 4; j = j + 1) {
+        let k = tetra(j);
+        g = g + k * de(p + k * h).x;
+    }
+    return normalize(g);
 }
 
 @fragment

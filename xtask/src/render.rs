@@ -322,7 +322,18 @@ pub fn visual_smoke(args: &crate::Args) -> Result<(), String> {
 
 /// `cargo xtask gpu-smoke`: adapter, device, every kernel compiled, one
 /// frame per engine. With `SG_REQUIRE_GPU` set a missing adapter fails.
-pub fn gpu_smoke(_args: &crate::Args) -> Result<(), String> {
+pub fn gpu_smoke(args: &crate::Args) -> Result<(), String> {
+    // `--scene N` smokes one engine (CI runs each in its own process, so a
+    // kernel that takes the adapter down cannot hide the others).
+    let only: Option<usize> = match args.get("scene") {
+        Some(v) => Some(v.parse().map_err(|_| format!("--scene {v}: not an engine index"))?),
+        None => None,
+    };
+    if let Some(i) = only {
+        if i >= SceneId::ALL.len() {
+            return Err(format!("--scene {i}: there are {} engines", SceneId::ALL.len()));
+        }
+    }
     let req = sg_render::AdapterRequest::from_env();
     for a in sg_render::gpu::list_adapters(&req) {
         println!("visible adapter: {}", a.line());
@@ -340,8 +351,15 @@ pub fn gpu_smoke(_args: &crate::Args) -> Result<(), String> {
     println!("using: {} (HDR format {:?})", gpu.summary.line(), gpu.caps.hdr_format);
     let mut r = Renderer::new(gpu).map_err(|e| e.to_string())?;
     let mut missing = Vec::new();
-    for s in SceneId::ALL {
-        match r.prepare(s) {
+    for s in SceneId::ALL.into_iter().filter(|s| only.is_none_or(|i| s.index() == i)) {
+        // The first frame includes the driver's first-run shader compile
+        // (WARP compiles on the GPU timeline, where the D3D12 watchdog
+        // watches); the second is warm.
+        let tp = std::time::Instant::now();
+        let prepared = r.prepare(s);
+        let pipeline = tp.elapsed();
+        let t0 = std::time::Instant::now();
+        match prepared {
             Ok(()) => {
                 let mut p = ParamValues::default();
                 p.select_scene(s);
@@ -358,14 +376,23 @@ pub fn gpu_smoke(_args: &crate::Args) -> Result<(), String> {
                     .render(&vs, &sg_geometry::engines::QualityLimits::for_tier(Quality::Low), 320, 180)
                     .map_err(|e| format!("{}: {e}", s.name()))?;
                 let (w, h, px) = r.read_output().map_err(|e| e.to_string())?;
+                let first = t0.elapsed();
+                let t1 = std::time::Instant::now();
+                r.render(&vs, &sg_geometry::engines::QualityLimits::for_tier(Quality::Low), 320, 180)
+                    .map_err(|e| format!("{}: {e}", s.name()))?;
+                r.read_output().map_err(|e| e.to_string())?;
+                let warm = t1.elapsed();
                 let st = stats(w, h, &px);
                 println!(
-                    "{:<28} compiled, rendered {}x{} (drawn {}), luma {:.2}",
+                    "{:<28} compiled, rendered {}x{} (drawn {}), luma {:.2}; pipelines {:.0} ms, first frame {:.0} ms, warm {:.0} ms",
                     s.name(),
                     info.output.0,
                     info.output.1,
                     info.drawn,
-                    st.mean_luma
+                    st.mean_luma,
+                    pipeline.as_secs_f64() * 1000.0,
+                    first.as_secs_f64() * 1000.0,
+                    warm.as_secs_f64() * 1000.0
                 );
             }
             Err(e) => {
