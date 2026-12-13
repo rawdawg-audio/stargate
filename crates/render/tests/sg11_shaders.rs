@@ -22,7 +22,7 @@ fn every_kernel_and_post_validate() {
 #[test]
 fn the_uniform_block_has_the_rust_layout() {
     for s in SceneId::ALL {
-        let Some(src) = sg_geometry::shader_source(s) else { continue };
+        let src = sg_geometry::shader_source(s).expect("every engine has a shader");
         let module = sg_render::validate_wgsl(&src).unwrap();
         let mut layouter = naga::proc::Layouter::default();
         layouter.update(module.to_ctx()).unwrap();
@@ -36,7 +36,7 @@ fn shader_loops_have_constant_upper_bounds() {
     // Every `for` loop in a kernel is bounded by a literal; data-dependent
     // limits break out early inside it (TDD §3).
     for s in SceneId::ALL {
-        let Some(src) = sg_geometry::kernel(s) else { continue };
+        let src = sg_geometry::kernel(s).expect("every engine has a kernel");
         for line in src.lines().filter(|l| l.trim_start().starts_with("for ")) {
             let cond = line.split(';').nth(1).unwrap_or("");
             let bound = cond.split('<').nth(1).unwrap_or("").trim_start_matches('=').trim().trim_end_matches(';');
@@ -86,7 +86,7 @@ fn kernels_stay_small_after_inlining() {
     const BUDGET: usize = 4000;
     let mut largest = (0, String::new());
     for s in SceneId::ALL {
-        let Some(src) = sg_geometry::shader_source(s) else { continue };
+        let src = sg_geometry::shader_source(s).expect("every engine has a shader");
         let module = sg_render::validate_wgsl(&src).unwrap();
         for ep in &module.entry_points {
             let n = inlined_size(&module, &ep.function);

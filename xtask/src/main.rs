@@ -3,6 +3,7 @@
 mod abi;
 mod bench;
 mod fixture;
+mod measure;
 mod package;
 mod render;
 
@@ -61,13 +62,16 @@ const HELP: &str = "cargo xtask <command> [options]
          [--fps 30] [--width 1280] [--height 720] [--seconds 10] [--quality low|medium|high]
          [--max-bytes N] [--overwrite]
   visual-smoke [--all-scenes] [--out artifacts/visual-smoke] [--width 640] [--height 360] [--seconds 3]
-  gpu-smoke    (SG_REQUIRE_GPU=1 makes a missing adapter a failure)
+  gpu-smoke [--scene N]  every engine (or engine N) compiled and rendered once, with first-frame and warm times
+               (SG_REQUIRE_GPU=1 makes a missing adapter a failure)
   still --scene N [--variant N] [--seconds 3] [--audio KIND] [--out FILE] [--<control> VALUE]
   package [--target TRIPLE] [--out dist] [--no-build]
   install --from <package dir> [--clap-dir DIR] [--vst3-dir DIR]
   abi-smoke [--package DIR | --clap FILE --vst3 BUNDLE] [--expect-version X.Y.Z]
   bench [--width 1280] [--height 720] [--frames 30] [--tier low|medium|high] [--out artifacts/bench]
   soak [--minutes 30] [--out artifacts/soak]
+  co-measure [--presets \"A,B\"] [--out artifacts/co-measure.json] [--width 192] [--height 108] [--no-latency]
+             paired matched-time renders of musical fixtures: colour/structure response, latency
 ";
 
 fn run(cmd: &str, args: &Args) -> Result<(), String> {
@@ -97,6 +101,7 @@ fn run(cmd: &str, args: &Args) -> Result<(), String> {
         "abi-smoke" => abi::smoke(args),
         "bench" => bench::bench(args),
         "soak" => bench::soak(args),
+        "co-measure" => measure::co_measure(args),
         "help" | "--help" | "-h" => {
             print!("{HELP}");
             Ok(())

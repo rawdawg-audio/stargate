@@ -42,3 +42,21 @@ WGSL, real native windows where needed), evidence in `docs/verification/`, a loc
 * The GPU is optional: no adapter → the editor refuses to open (host generic UI still works); a scene kernel that
   fails → the editor shows the reason with Retry; device loss → bounded recreation, then a diagnostic.
 * Every loop in a kernel has a fixed upper bound; uniforms are sanitized; outputs are checked finite.
+
+## 0.2 — Chromatic Odyssey
+
+Contract: [Stargate-Chromatic-Odyssey-TDD.md](Stargate-Chromatic-Odyssey-TDD.md) (CO-01 … CO-12, an addendum; SG-01 …
+SG-16 stay in force). Decision: [ADR 0005](adr/0005-chromatic-odyssey.md). Evidence:
+[verification/chromatic-odyssey.md](verification/chromatic-odyssey.md). Branch `chromatic-odyssey`, from the v0.2.0
+release commit `82bec45`; local commits only.
+
+| Slice | Content | Gates |
+|---|---|---|
+| 0 — baseline and compatibility | the contract and ADR in the repository; v1 fixtures (24-parameter schema, states, the 16 release presets, expected values); `cargo xtask co-measure` (paired, matched-time renders of musical fixtures: OKLab colour shares, block-matched displacement, control change, hue sectors, latency) and the v0.2.0 baseline | CO-01, CO-11, CO-12 |
+| 1 — analysis | a fast and a long time scale; chroma, eight slot-stable peaks, register, quarter-tone pitch spectrum, novelty, musical-change and attack events, dynamics | CO-02 |
+| 2 — response, selectors, colour | response styles (Legacy, Drone, Balanced, Performance) and their layers; integrated flow and colour phases; parameters 25–32 appended (scene and palette extension selectors, ADR 0005), state v2 reading v1 with compatibility values; one 256-entry palette table plus a colour matrix, seven OKLCh transfer maps, six colour mappings and the spectral partition, shared by every kernel | CO-03, CO-04, CO-11 |
+| 3 — the weakest three | Gyroid Ocean ("Ocean of Consciousness"), Quasicrystal ("Crystalline Apocalypse"), and engine 8: first reworked as a cathedral, then — at the owner's request — replaced in place by **Paradox** (impossible architecture in a void: Penrose staircases, gravity turned at doorways, impossible connectivity, a recursive megastructure re-expressed by a validated similarity; ID 8, variant indices and serialized identifiers kept, the old display name still parses) | CO-05, CO-06, CO-07 |
+| 4 — secondary three | Curvature Well (disk, photon ring, planets, approach and throat passage), Spherical Continuum (flow pulses), Chaotic Attractor (breathing orbit, peak lighting) | CO-08 |
+| 5 — new engines | 13 Kaleidoscopic Infinity (dihedral folds, CPU twin, GPU pixel match); 14 Cosmic Odyssey (seeded chunked universe, clearance by construction, analytic bodies with true depth, GPU twin) | CO-09, CO-10 |
+| 6 — presets and verification | 30 factory presets (16 release names kept); full suite, mutations, co-measure of every preset, bench, soak, packages, documentation | CO-11, CO-12 |
+

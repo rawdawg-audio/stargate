@@ -112,6 +112,8 @@ pub fn render(
     mut sink: impl FnMut(&FrameRecord, &[u8]) -> Result<(), String>,
 ) -> Result<u64, OfflineError> {
     let frames = opts.validate(audio)?;
+    // Independent of whatever this renderer drew before.
+    renderer.reset_scene_state();
     let clock = FrameClock::new(audio.rate, opts.fps);
     let limits = QualityLimits::for_tier(opts.prefs.quality);
     let mut analyzer = Analyzer::new(audio.rate);

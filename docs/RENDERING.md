@@ -33,26 +33,37 @@ device. GPU work in the editor is wrapped in `catch_unwind`.
    at the tier's internal resolution (Low ½, Medium ¾, High 1×). An engine declares its passes (`PassSpec`):
    full-screen ray marching (fractals, curved spaces, gyroid, cathedral, lensing), meshes with depth (One-Sided
    Universe), instanced lines (Hyperspace edges, attractor trails) and instanced prisms with a sky pass
-   (Quasicrystal). If any pass uses depth, every pipeline of the engine declares the depth format.
+   (Quasicrystal), and since 0.2 Cosmic Odyssey's five passes: a direction-seeded sky, analytic bodies and asteroids
+   ray-cast in camera-facing quads with true depth (`frag_depth`, alpha-faded with distance), additive veils and
+   star streaks. If any pass uses depth, every pipeline of the engine declares the depth format.
 2. **Feedback**: blend with the previous frame's accumulation (ping-pong targets, never read and written in the same
    pass), at most 0.92, cleared on scene reset, resize and seed change.
 3. **Bloom** at a quarter resolution (bright pass, separable blur).
 4. **Composite**: exposure, bloom, ACES-like tone map, sRGB encode, deterministic dither from seed and frame index,
    into `Rgba8Unorm` for the surface (or for readback in headless rendering).
 
-One frame uniform block (`FrameUniforms`, 672 bytes of vec4/mat4: resolution, time, controls, bands and features,
-quality caps, palette, camera, 16 engine slots); its WGSL layout is checked against Rust by naga's layouter
-(`sg11_shaders`). Engine buffers are re-uploaded only when their version changes.
+One frame uniform block (`FrameUniforms`, 1088 bytes of vec4/mat4 since 0.2: resolution, time, controls, bands and
+features, quality caps, palette, camera, 16 engine slots, and the 0.2 musical features, chroma, peaks, spectral
+partition, colour controls, phases and the colour matrix); its WGSL layout is checked against Rust by naga's layouter
+(`sg11_shaders`). A second uniform binding holds the selected palette's table: 256 linear-RGB entries (4 KiB),
+a classic palette's four stops on entries 0, 85, 170 and 255, a transfer map sampled from OKLCh and gamut-mapped by
+reducing chroma. Every kernel colours its surfaces through one shared `color_at` (one table lookup, then the colour
+matrix: hue rotation, warmth tilt, saturation), so a mapping or palette change reaches every engine alike. Engine
+buffers are re-uploaded only when their version changes.
 
 ## Bounds
 
 * Output size clamped to 1…3840×2160 and the adapter's limit; 0×0 renders 1×1 (`sg11_robustness`).
 * Every shader loop has a constant bound (`sg11_shaders`): ray steps ≤ 64/96/160 and fractal iterations ≤ 6/8/12 by
   tier, portal crossings ≤ 6, attractor particles ≤ 8192/16384/32768 with a per-frame particle-step budget, tiling
-  triangles ≤ 200 000.
-* No world coordinate grows without bound: cameras are recentred (hyperbolic group reflections, S³ frames), paths are
-  wrapped by their period (gyroid lines, cathedral loop, Menger corridor, Slit Gate), tiles are relative to a local
-  origin.
+  triangles ≤ 200 000; kaleidoscope layers ≤ 6 and mirrors ≤ 24 with at most two patterns during a fade; Cosmic
+  Odyssey 11 chunks alive with per-chunk caps (stars 300/700/1500, asteroids 40/100/200, veils 10/16/22, bodies 3).
+* Every kernel entry point stays under 4 000 IR expressions after inlining (`sg11_shaders`; a large first-run shader
+  once tripped WARP's watchdog).
+* No world coordinate grows without bound: cameras are recentred (hyperbolic group reflections, S³ frames, Paradox's
+  portals and recursive similarity), paths are wrapped by their period (gyroid lines, Menger corridor, Slit Gate),
+  tiles are relative to a local origin, and Cosmic Odyssey uploads positions relative to the camera chunk's origin
+  (two hours of flight keep every coordinate below 1500).
 * Detail stops at the pixel: the Mandelbox kernel's hit tolerance is at least half a pixel's cone, the cathedral's step
   edges and the quasicrystal's tile edges widen and fade with the pixel footprint, so fine structure does not shimmer.
 

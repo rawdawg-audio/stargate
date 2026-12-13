@@ -53,7 +53,8 @@ fn shade(w_avg: f32, vis: f32) -> vec3<f32> {
     // Colour by the 4D depth: the fourth coordinate becomes hue.
     let t = clamp(0.5 + 0.45 * w_avg, 0.0, 1.0);
     let lvl = 0.35 + 0.9 * u_rms() + 0.6 * u_band(4);
-    return palette(0.3 + 0.65 * t) * vis * lvl * (0.4 + 1.2 * F.extra[1].x);
+    // Geometry: the 4D depth itself folded twice; depth: the 4D eye distance.
+    return color_at(0.3 + 0.65 * t, 0.5 + 0.9 * w_avg, 2.0 + w_avg) * vis * lvl * (0.4 + 1.2 * F.extra[1].x);
 }
 
 @vertex

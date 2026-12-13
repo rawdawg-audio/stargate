@@ -16,13 +16,15 @@ use sg_core::state::Quality;
 pub mod attractor;
 pub mod bulb;
 pub mod cathedral;
-pub mod cathedral_portals;
+pub mod cosmic;
 pub mod curvature_well;
 pub mod gyroid;
 pub mod hyperbolic;
 pub mod hyperspace;
 pub mod julia;
+pub mod kaleidoscope;
 pub mod one_sided;
+pub mod paradox;
 pub mod quasicrystal;
 pub mod slit_gate;
 pub mod spherical;
@@ -160,12 +162,26 @@ pub fn create(scene: SceneId, variant: usize, seed: u32) -> Option<Box<dyn Engin
         SceneId::SphericalContinuum => Box::new(spherical::Spherical::new(variant, seed)),
         SceneId::Hyperspace => Box::new(hyperspace::Hyperspace::new(variant, seed)),
         SceneId::OneSidedUniverse => Box::new(one_sided::OneSided::new(variant, seed)),
-        SceneId::ImpossibleCathedral => Box::new(cathedral_portals::ImpossibleCathedral::new(variant, seed)),
+        SceneId::Paradox => Box::new(paradox::Paradox::new(variant, seed)),
         SceneId::ChaoticAttractor => Box::new(attractor::Attractor::new(variant, seed)),
         SceneId::GyroidOcean => Box::new(gyroid::GyroidOcean::new(variant, seed)),
         SceneId::Quasicrystal => Box::new(quasicrystal::Quasicrystal::new(variant, seed)),
         SceneId::CurvatureWell => Box::new(curvature_well::CurvatureWell::new(variant, seed)),
+        SceneId::KaleidoscopicInfinity => Box::new(kaleidoscope::Kaleidoscope::new(variant, seed)),
+        SceneId::CosmicOdyssey => Box::new(cosmic::Cosmic::new(variant, seed)),
     })
+}
+
+/// Direction of an audio surge of the travel: along the travel's sign, and
+/// none at Travel 0 (a stopped camera stays stopped).
+pub fn travel_sign(travel: f64) -> f64 {
+    if travel > 1e-9 {
+        1.0
+    } else if travel < -1e-9 {
+        -1.0
+    } else {
+        0.0
+    }
 }
 
 /// A look-at camera: returns the eye and the frame (right, up, forward) as
@@ -245,7 +261,8 @@ pub fn fill_common(vs: &VisualState, limits: &QualityLimits, width: u32, height:
     u.ctrl0 = [c.scale as f32, c.detail as f32, c.curvature_radius as f32, c.symmetry as f32];
     u.ctrl1 = [c.deformation as f32, c.dim_rotation as f32, c.density as f32, c.travel as f32];
     let hue = (c.hue_deg - crate::palette::NATIVE_HUE_DEG).to_radians();
-    u.ctrl2 = [c.zoom as f32, hue as f32, c.warmth as f32, c.complexity as f32];
+    let hue_f = hue as f32;
+    u.ctrl2 = [c.zoom as f32, hue_f, c.warmth as f32, c.complexity as f32];
     u.ctrl3 = [c.ripple as f32, c.asymmetry as f32, c.view_roll as f32, c.motion as f32];
     u.bands0 = [d.bands[0] as f32, d.bands[1] as f32, d.bands[2] as f32, d.bands[3] as f32];
     u.bands1 = [d.bands[4] as f32, d.bands[5] as f32, d.bands[6] as f32, d.rms as f32];
@@ -254,4 +271,69 @@ pub fn fill_common(vs: &VisualState, limits: &QualityLimits, width: u32, height:
     u.quality = [limits.max_steps as f32, limits.max_iterations as f32, vs.variant as f32, (vs.seed % 4096) as f32];
     u.view = [vs.view[0] as f32, vs.view[1] as f32, vs.reactive as f32, vs.comfort as u8 as f32];
     u.palette = crate::palette::stops(c.palette);
+    u.music0 = [d.fast_rms as f32, d.dynamics as f32, d.change as f32, d.novelty as f32];
+    u.music1 = [d.sub_attack as f32, d.bass_attack as f32, d.high_attack as f32, d.register as f32];
+    u.music2 = [d.chroma_confidence as f32, d.accent as f32, c.pulse as f32, vs.audio_speed as f32];
+    for k in 0..12 {
+        u.chroma[k / 4][k % 4] = d.chroma[k] as f32;
+    }
+    for k in 0..8 {
+        u.peaks[k / 2][2 * (k % 2)] = d.peak_pos[k] as f32;
+        u.peaks[k / 2][2 * (k % 2) + 1] = d.peak_sal[k] as f32;
+    }
+    let (bounds, coords, presence) = spectral_partition(d);
+    for k in 0..20 {
+        u.spec_bound[k / 4][k % 4] = bounds[k] as f32;
+        u.spec_coord[k / 4][k % 4] = coords[k] as f32;
+    }
+    let cyclic = crate::palette::is_cyclic(c.palette);
+    u.color0 = [
+        (c.palette >= crate::palette::FIRST_MAP) as u8 as f32,
+        cyclic as u8 as f32,
+        c.saturation as f32,
+        if c.reverse_palette { -1.0 } else { 1.0 },
+    ];
+    u.color1 =
+        [(vs.color_phase + c.color_offset).rem_euclid(1.0) as f32, c.color_spread as f32, c.color_mapping as f32, c.spectral_color as f32];
+    u.phases = [vs.flow_phase.rem_euclid(64.0) as f32, presence as f32, 0.12, 0.0];
+    u.color_mat = crate::palette::color_matrix(hue, c.warmth, c.saturation);
+}
+
+/// The spectral partition of the palette axis (addendum §6.1): 12 pitch
+/// classes (coordinate k/12, weight = chroma × confidence) followed by the
+/// 8 peak slots (coordinate = log-frequency position, weight = salience ×
+/// (1 − confidence) × 0.4, so inharmonic input falls back to its peaks).
+/// Returns the regions' upper bounds, their coordinates and the presence
+/// (how strongly the spectrum colours the scene, 0…1). Everything is
+/// already scaled by the master, so it is all zero at Audio Amount 0.
+pub fn spectral_partition(d: &sg_core::sim::DirectFeatures) -> ([f64; 20], [f64; 20], f64) {
+    let mut w = [0.0f64; 20];
+    let mut coord = [0.0f64; 20];
+    let conf = d.chroma_confidence.clamp(0.0, 1.0);
+    for k in 0..12 {
+        w[k] = d.chroma[k].max(0.0);
+        coord[k] = k as f64 / 12.0;
+    }
+    let mut sal_sum = 0.0;
+    for j in 0..8 {
+        w[12 + j] = d.peak_sal[j].max(0.0) * (1.0 - conf) * 0.4;
+        coord[12 + j] = d.peak_pos[j].clamp(0.0, 1.0);
+        sal_sum += d.peak_sal[j].max(0.0);
+    }
+    let total: f64 = w.iter().sum();
+    let mut bounds = [0.0f64; 20];
+    if total > 1e-9 {
+        let mut acc = 0.0;
+        for k in 0..20 {
+            acc += w[k] / total;
+            bounds[k] = acc.min(1.0);
+        }
+        bounds[19] = 1.0;
+    } else {
+        for k in 0..20 {
+            bounds[k] = (k + 1) as f64 / 20.0;
+        }
+    }
+    let presence = conf.max((sal_sum / 8.0).min(1.0) * (1.0 - conf)).clamp(0.0, 1.0);
+    (bounds, coord, presence)
 }

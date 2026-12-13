@@ -25,6 +25,8 @@ pub const MAX_HEIGHT: u32 = 2160;
 /// Output (display / PNG) format: gamma-encoded 8-bit.
 pub const OUTPUT_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+/// Bytes of the palette transfer table (binding 1 of the frame group).
+pub const LUT_BYTES: u64 = (sg_geometry::palette::LUT_SIZE * 16) as u64;
 
 pub const POST_WGSL: &str = include_str!("../shaders/post.wgsl");
 
@@ -97,6 +99,9 @@ pub struct Renderer {
     post_buf: wgpu::Buffer,
     frame_bgl: wgpu::BindGroupLayout,
     frame_group: wgpu::BindGroup,
+    lut_buf: wgpu::Buffer,
+    /// Effective palette whose table is in `lut_buf`.
+    lut_palette: Option<u32>,
     post_bgl: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     engine_layout: wgpu::PipelineLayout,
@@ -157,19 +162,32 @@ impl Renderer {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        // The palette transfer table: 256 × vec4, uploaded only when the
+        // selected map changes (a uniform buffer, so it works on every
+        // backend, the GL downlevel one included).
+        let lut_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("palette table"),
+            size: LUT_BYTES,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let uniform_entry = |binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+            ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None },
+            count: None,
+        };
         let frame_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("frame"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None },
-                count: None,
-            }],
+            entries: &[uniform_entry(0), uniform_entry(1)],
         });
         let frame_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("frame"),
             layout: &frame_bgl,
-            entries: &[wgpu::BindGroupEntry { binding: 0, resource: frame_buf.as_entire_binding() }],
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: frame_buf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: lut_buf.as_entire_binding() },
+            ],
         });
         let tex_entry = |binding| wgpu::BindGroupLayoutEntry {
             binding,
@@ -265,6 +283,8 @@ impl Renderer {
             post_buf,
             frame_bgl,
             frame_group,
+            lut_buf,
+            lut_palette: None,
             post_bgl,
             sampler,
             engine_layout,
@@ -398,6 +418,16 @@ impl Renderer {
 
     /// Drops the accumulated feedback (scene reset, resize, pause reset).
     pub fn reset_feedback(&mut self) {
+        self.feedback_valid = false;
+    }
+
+    /// Forgets the engine state and the feedback, so the next frame starts
+    /// a scene from its seed even when its (scene, variant, seed, epoch) key
+    /// equals the previous run's. Used between independent offline runs on
+    /// one renderer; pipelines are kept.
+    pub fn reset_scene_state(&mut self) {
+        self.driver = SceneDriver::new();
+        self.last_epoch = None;
         self.feedback_valid = false;
     }
 
@@ -550,6 +580,14 @@ impl Renderer {
                 u.extra[sg_geometry::uniforms::PROBE_SLOT][0] = 1.0;
             }
             self.gpu.queue.write_buffer(&self.frame_buf, 0, bytemuck::bytes_of(&u));
+            // The transfer table, rebuilt only when the selected map changes.
+            let pal = vs.controls.palette;
+            if self.lut_palette != Some(pal) {
+                if let Some((table, _)) = sg_geometry::palette::lut(pal) {
+                    self.gpu.queue.write_buffer(&self.lut_buf, 0, bytemuck::cast_slice(&table));
+                }
+                self.lut_palette = Some(pal);
+            }
             self.driver = driver;
         }
         {

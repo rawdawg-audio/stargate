@@ -269,7 +269,7 @@ fn ports_parameters_latency_and_tail_match_the_schema() {
     }
     assert_eq!(bypass, 1, "exactly one bypass parameter");
     assert_eq!(params.get_value(&mut handle, ClapId::new(0)), None);
-    assert_eq!(params.get_value(&mut handle, ClapId::new(25)), None);
+    assert_eq!(params.get_value(&mut handle, ClapId::new(33)), None);
     let stopped = inst.plugin.activate(|_, _| HostAudio, config(48_000.0, 512)).unwrap();
     let mut started = stopped.start_processing().unwrap();
     let input = signals::impulse_pair(512);
@@ -425,7 +425,7 @@ fn state_roundtrips_between_instances_and_bad_documents_are_rejected_atomically(
     let good = String::from_utf8(saved.clone()).unwrap();
     let bad: Vec<Vec<u8>> = vec![
         good.replace("com.leo-aa88.stargate", "com.leo-aa88.mandelbrot").into_bytes(),
-        good.replace("\"version\":1", "\"version\":9").into_bytes(),
+        good.replace("\"version\":2", "\"version\":9").into_bytes(),
         good.replace("\"hue\":", "\"hue\":\"x\",\"z\":").into_bytes(),
         good.as_bytes()[..good.len() / 2].to_vec(),
         vec![b'{'; sg_core::state::MAX_STATE_BYTES + 10],
@@ -471,4 +471,28 @@ fn instances_are_isolated() {
     assert_eq!(value(&mut b, ParamId::Hue), 300.0);
     a.plugin.deactivate(pa.stop_processing());
     b.plugin.deactivate(pb.stop_processing());
+}
+
+/// CO-11 / ADR 0005: a version-1 session of release v0.2.0 loads through the
+/// CLAP state extension with its own values, the Legacy response and no
+/// extension, and is saved back as version 2 without loss.
+#[test]
+fn a_release_v1_session_loads_unchanged_and_resaves_as_version_2() {
+    let entry = load_entry();
+    let mut a = instantiate(&entry);
+    let v1 =
+        std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/v1/state-high-index.json")).unwrap();
+    assert!(load(&mut a, &v1));
+    assert_eq!(value(&mut a, ParamId::Scene), 12.0);
+    assert_eq!(value(&mut a, ParamId::Palette), 7.0);
+    assert_eq!(value(&mut a, ParamId::Responsiveness), 0.4);
+    assert_eq!(value(&mut a, ParamId::SceneExtension), 0.0);
+    assert_eq!(value(&mut a, ParamId::PaletteExtension), 0.0);
+    assert_eq!(value(&mut a, ParamId::ResponseProfile), 0.0, "a release session keeps the Legacy response");
+    assert_eq!(value(&mut a, ParamId::Saturation), 100.0);
+    let saved = save(&mut a);
+    let doc = SgState::from_bytes(&saved).unwrap();
+    assert!(String::from_utf8_lossy(&saved).contains("\"version\":2"));
+    let original = SgState::from_bytes(&v1).unwrap();
+    assert_eq!(doc, original, "nothing lost or changed in the round trip");
 }

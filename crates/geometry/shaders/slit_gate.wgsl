@@ -21,15 +21,50 @@ fn ribbon_centre(b: i32) -> f32 {
     return F.extra[2][b - 4];
 }
 
-// The artwork on the planes at transverse coordinate u (periodic, 0…1) and
-// longitudinal coordinate v (along the travel axis). `contrast` fades the
-// slit pattern where it would alias.
-fn artwork(u_in: f32, v: f32, contrast: f32, radial: bool) -> vec3<f32> {
-    var u = u_in;
-    // Symmetry folds the planes into mirrored repetitions.
+// Symmetry folds the planes into mirrored repetitions.
+fn fold_u(u: f32) -> f32 {
     let reps = 1.0 + floor(u_symmetry() * 4.0 + 0.5);
     let folded = abs(fract(u * reps) * 2.0 - 1.0);
-    u = mix(u, folded, smoothstep(0.05, 0.25, u_symmetry()));
+    return mix(u, folded, smoothstep(0.05, 0.25, u_symmetry()));
+}
+
+// The colour of ribbon b at (folded) transverse coordinate u: one lookup
+// per ribbon and pixel, outside the slit integration (it does not vary
+// along the slit). Geometry: across the ribbons (u); depth: distance to
+// the light plane.
+fn ribbon_tint(b: i32, u: f32, depth: f32) -> vec3<f32> {
+    return color_at(0.30 + 0.62 * f32(b) / 6.0 + 0.18 * (u_centroid() - 0.5), u, depth);
+}
+
+// The seven ribbon tints travel as plain values and are picked by a
+// select chain: a function-local array indexed by the ribbon (and passed
+// by value per slit sample) becomes an indexable temporary in HLSL, which
+// an older WARP (Windows Server 2022) failed on.
+struct Tints {
+    t0: vec3<f32>,
+    t1: vec3<f32>,
+    t2: vec3<f32>,
+    t3: vec3<f32>,
+    t4: vec3<f32>,
+    t5: vec3<f32>,
+    t6: vec3<f32>,
+};
+
+fn tint_of(t: Tints, b: i32) -> vec3<f32> {
+    var c = t.t6;
+    c = select(c, t.t5, b == 5);
+    c = select(c, t.t4, b == 4);
+    c = select(c, t.t3, b == 3);
+    c = select(c, t.t2, b == 2);
+    c = select(c, t.t1, b == 1);
+    return select(c, t.t0, b == 0);
+}
+
+// The artwork on the planes at transverse coordinate u (periodic, 0…1) and
+// longitudinal coordinate v (along the travel axis), with the ribbons'
+// tints. `contrast` fades the slit pattern where it would alias.
+fn artwork(u_in: f32, v: f32, contrast: f32, radial: bool, tints: Tints) -> vec3<f32> {
+    var u = fold_u(u_in);
     // Entropy-driven angular disorder.
     // (Periodic in v with the artwork period, so travel can wrap.)
     u = u + u_complexity() * 0.05 * sin(u * 61.0 + TAU * v / 8.0) * sin(u * 23.0 - TAU * v / 16.0);
@@ -49,8 +84,7 @@ fn artwork(u_in: f32, v: f32, contrast: f32, radial: bool) -> vec3<f32> {
         let phase = 0.5 + 0.5 * cos(TAU * (v / period + 0.13 * f32(b)));
         let slits = mix(0.55, pow(phase, 6.0), contrast);
         let energy = 0.10 + 1.6 * lvl;
-        let tint = palette(0.30 + 0.62 * f32(b) / 6.0 + 0.18 * (u_centroid() - 0.5));
-        col = col + tint * energy * prof * slits;
+        col = col + tint_of(tints, b) * energy * prof * slits;
     }
     // A faint field of fine slits between the ribbons.
     let fine = pow(0.5 + 0.5 * cos(TAU * v * 3.0), 24.0) * contrast;
@@ -93,12 +127,25 @@ fn fs_main(in: VsFull) -> FsOut {
 
     // Integrate along the moving slit: bounded samples.
     let n = clamp(i32(mix(4.0, f32(u_steps()) * 0.25, u_detail())), 2, 40);
+    let uf = fold_u(u);
+    // One loop (one inlined colour lookup) fills the seven tints.
+    var tints: Tints;
+    for (var b = 0; b < 7; b = b + 1) {
+        let c = ribbon_tint(b, uf, z);
+        if (b == 0) { tints.t0 = c; }
+        if (b == 1) { tints.t1 = c; }
+        if (b == 2) { tints.t2 = c; }
+        if (b == 3) { tints.t3 = c; }
+        if (b == 4) { tints.t4 = c; }
+        if (b == 5) { tints.t5 = c; }
+        if (b == 6) { tints.t6 = c; }
+    }
     var acc = vec3(0.0);
     for (var k = 0; k < 40; k = k + 1) {
         if (k >= n) { break; }
         let s = f32(k) / f32(n);
         let v = z + travel - streak * s;
-        acc = acc + artwork(u, v, contrast, radial) * (1.0 - 0.6 * s);
+        acc = acc + artwork(u, v, contrast, radial, tints) * (1.0 - 0.6 * s);
     }
     acc = acc / f32(n) * 1.8;
     // Depth fog toward the horizon.

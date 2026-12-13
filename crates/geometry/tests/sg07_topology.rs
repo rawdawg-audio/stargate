@@ -221,7 +221,7 @@ fn rays_are_transported_by_the_door_and_crossings_are_capped() {
     assert!((p[0] - expected).abs() < 1e-4, "{} vs {expected}", p[0]);
     // The kernel's own cap is the same number, within the TDD's 6, and it
     // guards the crossing.
-    let src = sg_geometry::kernel(SceneId::ImpossibleCathedral).unwrap();
+    let src = sg_geometry::kernel(SceneId::Paradox).unwrap();
     let cap: u32 =
         src.lines().find_map(|l| l.trim().strip_prefix("const MAX_PORTALS: i32 = ")).unwrap().trim_end_matches(';').parse().unwrap();
     assert_eq!(cap, MAX_TRAVERSALS);

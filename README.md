@@ -33,7 +33,7 @@ software rasterizer from a synthetic drone and dual-band fixture.*
 | Spherical Continuum | Hopf fibres, the 600-cell's vertex lattice and the Clifford torus in S³ | exact |
 | Hyperspace | tesseract, 16-, 24-, 120- and 600-cell rotating in four dimensions | projection |
 | One-Sided Universe | Möbius strip and two Klein bottle immersions, with seam-crossing markers | immersion |
-| Impossible Cathedral | a staircase that rises forever and a corridor closed by two right turns | non-physical (portals) |
+| Paradox | impossible architecture in a void: a staircase circuit that rises forever, walkways closed by a half turn, a frame whose doorways roll gravity, a megastructure that contains itself | non-physical (portals, a similarity) |
 | Chaotic Attractor | Lorenz, Rössler, Aizawa and Thomas trajectories (RK4), chaotic parameters only | exact |
 | Gyroid Ocean | gyroid, Schwarz P and D labyrinths and a helicoid staircase | exact |
 | Quasicrystal | Penrose P3 by substitution, Ammann–Beenker by cut and project from Z⁴ | exact |

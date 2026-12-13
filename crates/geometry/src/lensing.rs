@@ -83,9 +83,15 @@ impl Lens {
 
     /// [`Lens::trace`] with another step factor (convergence tests).
     pub fn trace_with(&self, ro: V3, rd: V3, max_steps: usize, factor: f64) -> Trace {
+        self.trace_from(ro, rd, max_steps, factor, 0)
+    }
+
+    /// [`Lens::trace_with`] from a camera on copy `side` of the throat
+    /// variant (the eye has passed through the throat).
+    pub fn trace_from(&self, ro: V3, rd: V3, max_steps: usize, factor: f64, side: u8) -> Trace {
         let mut p = ro;
         let mut v = norm3(rd);
-        let mut side = 0u8;
+        let mut side = side;
         let mut crossings = 0;
         let mut a = self.accel(p);
         for i in 0..max_steps {

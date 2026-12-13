@@ -26,7 +26,12 @@ env:
 #
 # GPU and display: neither hosted runner has a GPU. Ubuntu renders with Mesa's llvmpipe (OpenGL)
 # under Xvfb; Windows renders with WARP, the software Direct3D 12 adapter that ships with
-# Windows. SG_REQUIRE_DISPLAY / SG_REQUIRE_GPU make a missing display or adapter a test
+# Windows. The Windows job runs on Windows Server 2025 (WARP 10.0.26100): the WARP of Server
+# 2022 (10.0.20348) lost its device on the Paradox kernel alone and on kernels compiled after
+# others in the same process, and could not create a new device after one was destroyed,
+# while every test passes on 10.0.26100 (also on a desktop with that WARP). The release
+# workflow only builds and packages on Windows (no GPU), on its own image.
+# SG_REQUIRE_DISPLAY / SG_REQUIRE_GPU make a missing display or adapter a test
 # failure instead of NOT RUN. Native GPU quality and frame rate remain a manual gate.
 
 jobs:
@@ -74,7 +79,7 @@ jobs:
 
   windows:
     name: Windows x64
-    runs-on: windows-2022
+    runs-on: windows-2025
     timeout-minutes: 120
     env:
       SG_REQUIRE_DISPLAY: "1"
@@ -91,7 +96,30 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # WARP compiles a shader on its first run, on the GPU timeline: every
+      # engine is compiled and drawn once in its own process, with its
+      # pipeline, first-frame and warm times, so a kernel that takes the
+      # adapter down is named and cannot hide the others. The tests run even
+      # when this step fails.
+      - name: GPU smoke on WARP (each engine in its own process)
+        run: |
+          set -uo pipefail
+          failed=""
+          for s in $(seq 0 14); do
+            cargo xtask gpu-smoke --scene "$s" 2>&1 | grep -v "visible adapter" || failed="$failed $s"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::engines that failed on WARP:$failed"
+            exit 1
+          fi
+      # One test at a time: every test's device lives on the same software
+      # adapter (WARP draws with all cores), so parallel tests slow each
+      # other's draws toward the watchdog, and an adapter reset takes every
+      # device in the process with it, failing tests that did nothing wrong.
       - name: Test (the whole workspace; GPU on WARP)
+        if: ${{ !cancelled() }}
+        env:
+          RUST_TEST_THREADS: "1"
         run: cargo test --workspace --locked --no-fail-fast 2>&1 | tee test.log
       - name: Release build
         run: cargo build --workspace --release --locked

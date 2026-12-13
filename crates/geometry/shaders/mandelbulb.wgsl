@@ -84,7 +84,9 @@ fn fs_main(in: VsFull) -> FsOut {
             ao = ao + (h - de(p + nrm * h).x) / f32(k);
         }
         ao = clamp(1.0 - 4.0 * ao, 0.0, 1.0);
-        let tcol = palette(clamp(0.2 + 0.75 * fract(trap * (1.0 + 2.0 * F.extra[1].z) + 0.1 * u_centroid()), 0.0, 1.0));
+        // Geometry: azimuth spiralling outward around the bulb; depth: ray length.
+        let tcol = color_at(clamp(0.2 + 0.75 * fract(trap * (1.0 + 2.0 * F.extra[1].z) + 0.1 * u_centroid()), 0.0, 1.0),
+            atan2(p.z, p.x) / TAU + 0.6 * length(p), t);
         let rim = pow(1.0 - max(dot(nrm, -ray.rd), 0.0), 3.0);
         col = tcol * (0.12 + 1.1 * diff) * ao + palette(0.9) * rim * (0.2 + 0.8 * u_band(5));
         col = col * (0.8 + 0.6 * u_rms());

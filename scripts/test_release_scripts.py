@@ -494,7 +494,8 @@ class Workflows(unittest.TestCase):
         jobs = self.jobs(self.ci)
         self.assertEqual(sorted(jobs), ["audit", "linux", "windows"])
         self.assertIn("ubuntu-22.04", jobs["linux"])
-        self.assertIn("windows-2022", jobs["windows"])
+        # Server 2025: its WARP runs the GPU tests (Server 2022's lost devices).
+        self.assertIn("windows-2025", jobs["windows"])
         # Each system runs every step of the gate itself: once in the file is not enough.
         for system in ("linux", "windows"):
             for needle in (

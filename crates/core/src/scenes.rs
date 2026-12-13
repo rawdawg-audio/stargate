@@ -1,11 +1,17 @@
-//! The 13 geometry engines, their variants and what each scene-specific
+//! The 15 geometry engines, their variants and what each scene-specific
 //! control means in it.
 //!
 //! Engine IDs are stable and append-only (TDD §3, ADR 0001). Variant indices
-//! are stable per engine. Preset names are not engine IDs.
+//! are stable per engine and append-only. Preset names are not engine IDs.
+//! IDs 0…12 are the classic catalogue reachable through the host `scene`
+//! parameter; 13 and 14 are reached through `scene_extension` (ADR 0005).
 
 /// Number of engines.
-pub const SCENE_COUNT: usize = 13;
+pub const SCENE_COUNT: usize = 15;
+/// Engines of release v0.2.0: the range of the host `scene` parameter.
+pub const LEGACY_SCENE_COUNT: usize = 13;
+/// Engines selected by `scene_extension` values 1, 2, ….
+pub const SCENE_EXTENSIONS: [SceneId; 2] = [SceneId::KaleidoscopicInfinity, SceneId::CosmicOdyssey];
 /// Upper bound of the `variant` parameter (exclusive). Stable: hosts see a
 /// fixed range; each engine accepts only its own [`SceneId::variant_count`].
 pub const VARIANT_SLOTS: usize = 16;
@@ -22,11 +28,13 @@ pub enum SceneId {
     SphericalContinuum = 5,
     Hyperspace = 6,
     OneSidedUniverse = 7,
-    ImpossibleCathedral = 8,
+    Paradox = 8,
     ChaoticAttractor = 9,
     GyroidOcean = 10,
     Quasicrystal = 11,
     CurvatureWell = 12,
+    KaleidoscopicInfinity = 13,
+    CosmicOdyssey = 14,
 }
 
 /// How literally the picture shows the named mathematics (shown in the
@@ -100,12 +108,19 @@ impl SceneId {
         SceneId::SphericalContinuum,
         SceneId::Hyperspace,
         SceneId::OneSidedUniverse,
-        SceneId::ImpossibleCathedral,
+        SceneId::Paradox,
         SceneId::ChaoticAttractor,
         SceneId::GyroidOcean,
         SceneId::Quasicrystal,
         SceneId::CurvatureWell,
+        SceneId::KaleidoscopicInfinity,
+        SceneId::CosmicOdyssey,
     ];
+
+    /// `true` for engines chosen through `scene_extension`.
+    pub fn is_extension(self) -> bool {
+        self.index() >= LEGACY_SCENE_COUNT
+    }
 
     #[inline]
     pub const fn index(self) -> usize {
@@ -144,9 +159,10 @@ impl SceneId {
             // The Poincaré overview shows the hyperbolic plane only: no
             // height axis to scale.
             (SceneId::HyperbolicLabyrinth, SceneControl::Scale) => base && variant != 3,
-            // Only the ascending loop has stairs and a rise; two right
-            // turns is flat.
-            (SceneId::ImpossibleCathedral, SceneControl::Deformation | SceneControl::Detail) => base && variant == 0,
+            // Only Eternal Ascent has flights with a rise; the recursion's
+            // detail is its depth; the others are flat walkways.
+            (SceneId::Paradox, SceneControl::Deformation) => base && variant == 0,
+            (SceneId::Paradox, SceneControl::Detail) => base && (variant == 0 || variant == 3),
             // The helicoid is a zero set with no level family to offset.
             (SceneId::GyroidOcean, SceneControl::Symmetry) => base && variant != 3,
             // Only the binary lens has a separation.
@@ -158,6 +174,59 @@ impl SceneId {
     pub fn control_meaning(self, c: SceneControl) -> Option<&'static str> {
         let i = SceneControl::ALL.iter().position(|x| *x == c).unwrap_or(0);
         self.info().controls[i]
+    }
+
+    /// What the Geometry colour mapping follows in this engine (each
+    /// kernel passes it to `color_at`).
+    pub fn color_geometry_meaning(self) -> &'static str {
+        match self {
+            SceneId::SlitGate => "position across the ribbons",
+            SceneId::JuliaAbyss => "the orbit-trap distance",
+            SceneId::Mandelbulb => "azimuth spiralling outward",
+            SceneId::IfsCathedral => "orbit-trap bands",
+            SceneId::HyperbolicLabyrinth => "arch height and tile parity",
+            SceneId::SphericalContinuum => "position along each fibre",
+            SceneId::Hyperspace => "the fourth coordinate",
+            SceneId::OneSidedUniverse => "position across the strip",
+            SceneId::Paradox => "the structural system (each flight, face, cluster or recursion level)",
+            SceneId::ChaoticAttractor => "each particle's identity",
+            SceneId::GyroidOcean => "position along the cells",
+            SceneId::Quasicrystal => "tile kind and orientation",
+            SceneId::CurvatureWell => "direction on the sky",
+            SceneId::KaleidoscopicInfinity => "radius and wedge angle",
+            SceneId::CosmicOdyssey => "body and region identity",
+        }
+    }
+
+    /// Whether the engine draws the ripple destination (expanding waves).
+    pub fn has_ripple(self) -> bool {
+        !matches!(self, SceneId::IfsCathedral | SceneId::Hyperspace)
+    }
+
+    /// Whether the engine uses the left/right asymmetry destination.
+    pub fn has_asymmetry(self) -> bool {
+        matches!(self, SceneId::SlitGate | SceneId::JuliaAbyss | SceneId::IfsCathedral)
+    }
+
+    /// Whether the engine uses the complexity (disorder) destination.
+    pub fn has_complexity(self) -> bool {
+        matches!(self, SceneId::SlitGate | SceneId::JuliaAbyss)
+    }
+
+    /// Whether the engine's materials carry the local pulse destination.
+    pub fn has_pulse(self) -> bool {
+        matches!(
+            self,
+            SceneId::Paradox
+                | SceneId::IfsCathedral
+                | SceneId::GyroidOcean
+                | SceneId::Quasicrystal
+                | SceneId::CurvatureWell
+                | SceneId::SphericalContinuum
+                | SceneId::ChaoticAttractor
+                | SceneId::KaleidoscopicInfinity
+                | SceneId::CosmicOdyssey
+        )
     }
 
     /// `true` for the two engines whose metric has a curvature radius.
@@ -307,20 +376,20 @@ pub static SCENES: [SceneInfo; SCENE_COUNT] = [
         ],
     },
     SceneInfo {
-        id: SceneId::ImpossibleCathedral,
-        name: "Impossible Cathedral",
-        class: "non-physical architecture",
+        id: SceneId::Paradox,
+        name: "Paradox",
+        class: "impossible architecture",
         fidelity: Fidelity::NonPhysical,
-        truth: "A bounded portal graph: rays cross at most 6 portals, each a rigid transform; the closed loop composes to a non-identity isometry (a rise, or a half turn). Not an embedding of impossible stairs.",
-        variants: &["Ascending loop", "Two right turns"],
+        truth: "Abstract structures in a void, glued by a bounded portal graph (rays cross at most 6 doorways, each a rigid transform; every closed walk composes to a non-identity isometry: a rise, a half turn, a quarter roll of gravity) or folded by a similarity (scale 0.45, twisted) under which the recursive levels are self-similar. Not an embedding of impossible stairs.",
+        variants: &["Eternal Ascent", "Spatial Contradiction", "Gravity Paradox", "Recursive Megastructure"],
         controls: [
-            Some("Room size"),
-            Some("Steps per flight (ascending loop)"),
+            Some("Size of the space (the walker shrinks as it grows)"),
+            Some("Steps per flight (Eternal Ascent) / recursion depth (Recursive Megastructure)"),
             NA,
-            Some("Column rhythm"),
-            Some("Rise per loop (the contradiction)"),
+            Some("Spacing of pylons, platforms and flights"),
+            Some("Rise per circuit (Eternal Ascent: the contradiction)"),
             NA,
-            Some("Fog density"),
+            Some("Atmospheric depth"),
         ],
     },
     SceneInfo {
@@ -391,6 +460,40 @@ pub static SCENES: [SceneInfo; SCENE_COUNT] = [
             Some("Background star density"),
         ],
     },
+    SceneInfo {
+        id: SceneId::KaleidoscopicInfinity,
+        name: "Kaleidoscopic Infinity",
+        class: "dihedral optics",
+        fidelity: Fidelity::Artistic,
+        truth: "Procedural fields folded into one wedge and repeated by the dihedral group D_N (N rotations and N mirrors): each frame has exactly that symmetry, except while a change of N cross-fades two exact patterns. The fields are artistic.",
+        variants: &["Chromatic Mandala", "Infinite Mirror Tunnel", "Fractal Prism"],
+        controls: [
+            Some("Field scale"),
+            Some("Nested layers (at most 6)"),
+            NA,
+            Some("Number of mirrors N (3–24)"),
+            Some("Twist of the wedge field"),
+            Some("Signed rotation of the whole pattern"),
+            Some("Layer density"),
+        ],
+    },
+    SceneInfo {
+        id: SceneId::CosmicOdyssey,
+        name: "Cosmic Odyssey",
+        class: "procedural celestial travel",
+        fidelity: Fidelity::Artistic,
+        truth: "A seeded universe streamed in bounded chunks around the camera: stars, planets, moons, rings, asteroids, nebulae and a dark disk with softened lensing. Scales are compressed and speeds cinematic; not an astrophysical simulation.",
+        variants: &["Interstellar Drift", "Relativistic Flight", "Beyond Andromeda", "Singularity Passage"],
+        controls: [
+            Some("Size of the celestial bodies"),
+            Some("Stars and asteroids drawn (bounded per quality tier)"),
+            NA,
+            Some("How often a body is approached"),
+            Some("Length of the star streaks"),
+            NA,
+            Some("Nebula density"),
+        ],
+    },
 ];
 
 #[cfg(test)]
@@ -403,6 +506,13 @@ mod tests {
             assert_eq!(s.id as usize, i);
             assert!(!s.variants.is_empty() && s.variants.len() <= VARIANT_SLOTS);
         }
+    }
+
+    #[test]
+    fn extension_engines_follow_the_classic_catalogue() {
+        assert_eq!(&SceneId::ALL[LEGACY_SCENE_COUNT..], &SCENE_EXTENSIONS);
+        assert!(SCENE_EXTENSIONS.iter().all(|s| s.is_extension()));
+        assert!(!SceneId::CurvatureWell.is_extension());
     }
 
     #[test]

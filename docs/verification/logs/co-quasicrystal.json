@@ -1,0 +1,516 @@
+{
+  "adapter": {
+    "backend": "Gl",
+    "driver": "",
+    "name": "llvmpipe (LLVM 15.0.7, 256 bits)",
+    "type": "Cpu"
+  },
+  "commit": "9ef0fcc",
+  "elapsed_s": 126.864620433,
+  "fixture_rate": 48000,
+  "fps": 30,
+  "quality": "medium",
+  "setups": [
+    {
+      "audio_amount_zero": {
+        "chord_change_frames_identical": true,
+        "summary": {
+          "mean": {
+            "chroma_share": 0.0,
+            "control_change": 0.0,
+            "de_mean": 0.0,
+            "de_share": 0.0,
+            "light_share": 0.0,
+            "moved4_share": 0.0,
+            "visible_share": 1.0
+          },
+          "meets_colour_target": false,
+          "meets_structure_target": false,
+          "peak": {
+            "camera_change": 0.0,
+            "chroma_share": 0.0,
+            "control_change": 0.0,
+            "de_mean": 0.0,
+            "de_share": 0.0,
+            "disp_p90_width": 0.0,
+            "light_share": 0.0,
+            "moved4_share": 0.0
+          },
+          "window_s": [
+            1.5,
+            4.5
+          ]
+        }
+      },
+      "dynamics_plus_12db": {
+        "mean": {
+          "chroma_share": 0.2634436085390949,
+          "control_change": 0.05468104787749116,
+          "de_mean": 0.05937558457365997,
+          "de_share": 0.4649230538408779,
+          "light_share": 0.4037037037037037,
+          "moved4_share": 0.026060994309118776,
+          "visible_share": 1.0
+        },
+        "meets_colour_target": true,
+        "meets_structure_target": true,
+        "peak": {
+          "camera_change": 0.4045006334781647,
+          "chroma_share": 0.345727237654321,
+          "control_change": 0.130085397249,
+          "de_mean": 0.08484566502762884,
+          "de_share": 0.5108024691358025,
+          "disp_p90_width": 0.056095466740984416,
+          "light_share": 0.47665895061728397,
+          "moved4_share": 0.31666666666666665
+        },
+        "window_s": [
+          1.5,
+          4.5
+        ]
+      },
+      "equal_energy_inharmonic_change": {
+        "mean": {
+          "chroma_share": 0.42077385545267465,
+          "control_change": 0.02289252506026831,
+          "de_mean": 0.0634380340469295,
+          "de_share": 0.5416977451989026,
+          "light_share": 0.36399980709876556,
+          "moved4_share": 0.00787188828172435,
+          "visible_share": 1.0
+        },
+        "meets_colour_target": true,
+        "meets_structure_target": true,
+        "peak": {
+          "camera_change": 0.25595682859420776,
+          "chroma_share": 0.8284143518518519,
+          "control_change": 0.13008539246300002,
+          "de_mean": 0.09828606228318587,
+          "de_share": 0.9136284722222222,
+          "disp_p90_width": 0.02329237476562281,
+          "light_share": 0.474585262345679,
+          "moved4_share": 0.06557377049180328
+        },
+        "window_s": [
+          1.5,
+          4.5
+        ]
+      },
+      "equal_rms_chord_change": {
+        "mean": {
+          "chroma_share": 0.32388921039094654,
+          "control_change": 0.022728195342455636,
+          "de_mean": 0.05323641352273571,
+          "de_share": 0.44217946244855993,
+          "light_share": 0.3203912680041151,
+          "moved4_share": 0.0,
+          "visible_share": 1.0
+        },
+        "meets_colour_target": true,
+        "meets_structure_target": false,
+        "peak": {
+          "camera_change": 0.2505011260509491,
+          "chroma_share": 0.4650366512345679,
+          "control_change": 0.1313561074695,
+          "de_mean": 0.07157916943084768,
+          "de_share": 0.5637056327160493,
+          "disp_p90_width": 0.020833333333333332,
+          "light_share": 0.41435185185185186,
+          "moved4_share": 0.0
+        },
+        "window_s": [
+          1.5,
+          4.5
+        ]
+      },
+      "equal_rms_note_change": {
+        "mean": {
+          "chroma_share": 0.6172625171467763,
+          "control_change": 0.023182943268730483,
+          "de_mean": 0.10127414070942288,
+          "de_share": 0.6842651534636486,
+          "light_share": 0.4557125557270231,
+          "moved4_share": 0.23559164429418106,
+          "visible_share": 1.0
+        },
+        "meets_colour_target": true,
+        "meets_structure_target": true,
+        "peak": {
+          "camera_change": 0.2521125078201294,
+          "chroma_share": 0.9337384259259259,
+          "control_change": 0.13135610579949997,
+          "de_mean": 0.13190053837785887,
+          "de_share": 0.9538966049382716,
+          "disp_p90_width": 0.06271663843120988,
+          "light_share": 0.5185185185185185,
+          "moved4_share": 0.3728813559322034
+        },
+        "window_s": [
+          1.5,
+          4.5
+        ]
+      },
+      "hue_coverage_last_frame": {
+        "covered_arc_deg": 150,
+        "saturated_share": 0.7897376543209876,
+        "sectors": 5,
+        "white_clipped_share": 0.0
+      },
+      "latency_equal_rms_chord": {
+        "first_difference": {
+          "events": 8,
+          "p50_s": 0.005366666666666742,
+          "p95_s": 0.010733333333333261,
+          "responded": 8,
+          "values_s": [
+            0.0,
+            -0.003766666666666474,
+            0.009133333333333438,
+            0.005366666666666742,
+            0.0016000000000000458,
+            -0.00216666666666665,
+            0.010733333333333261,
+            0.0069666666666665655
+          ]
+        },
+        "first_meaningful": {
+          "events": 8,
+          "p50_s": 0.07739999999999991,
+          "p95_s": 0.0849333333333333,
+          "responded": 8,
+          "values_s": [
+            0.08333333333333348,
+            0.07956666666666679,
+            0.07580000000000009,
+            0.0720333333333334,
+            0.0849333333333333,
+            0.0645,
+            0.07739999999999991,
+            0.07363333333333344
+          ]
+        },
+        "fps": 60,
+        "meaningful_rule": "≥ 0.5 % of pixels with OKLab ΔE ≥ 0.02"
+      },
+      "latency_onset": {
+        "first_difference": {
+          "events": 8,
+          "p50_s": 0.012900000000000134,
+          "p95_s": 0.018266666666666653,
+          "responded": 8,
+          "values_s": [
+            0.016666666666666607,
+            0.012900000000000134,
+            0.009133333333333438,
+            0.005366666666666742,
+            0.018266666666666653,
+            0.014499999999999957,
+            0.010733333333333261,
+            0.0069666666666665655
+          ]
+        },
+        "first_meaningful": {
+          "events": 8,
+          "p50_s": 0.014499999999999957,
+          "p95_s": 0.02203333333333335,
+          "responded": 8,
+          "values_s": [
+            0.016666666666666607,
+            0.012900000000000134,
+            0.009133333333333438,
+            0.02203333333333335,
+            0.018266666666666653,
+            0.014499999999999957,
+            0.010733333333333261,
+            0.0069666666666665655
+          ]
+        },
+        "fps": 60,
+        "meaningful_rule": "≥ 0.5 % of pixels with OKLab ΔE ≥ 0.02"
+      },
+      "setup": "Crystalline Apocalypse",
+      "silence_vs_chord": {
+        "mean": {
+          "chroma_share": 0.368660438712522,
+          "control_change": 5.417942380837012e-7,
+          "de_mean": 0.08419100781518468,
+          "de_share": 0.5842813051146384,
+          "light_share": 0.543771127278072,
+          "moved4_share": 0.4278259060860803,
+          "visible_share": 1.0
+        },
+        "meets_colour_target": true,
+        "meets_structure_target": false,
+        "peak": {
+          "camera_change": 0.2565035820007324,
+          "chroma_share": 0.40007716049382713,
+          "control_change": 2.2508869999826597e-6,
+          "de_mean": 0.090205506434381,
+          "de_share": 0.5975597993827161,
+          "disp_p90_width": 0.0736569563735987,
+          "light_share": 0.5569058641975309,
+          "moved4_share": 0.5789473684210527
+        },
+        "window_s": [
+          1.0,
+          4.5
+        ]
+      },
+      "white_clipped_share_loud": 0.0
+    },
+    {
+      "audio_amount_zero": {
+        "chord_change_frames_identical": true,
+        "summary": {
+          "mean": {
+            "chroma_share": 0.0,
+            "control_change": 0.0,
+            "de_mean": 0.0,
+            "de_share": 0.0,
+            "light_share": 0.0,
+            "moved4_share": 0.0,
+            "visible_share": 0.9999769590192044
+          },
+          "meets_colour_target": false,
+          "meets_structure_target": false,
+          "peak": {
+            "camera_change": 0.0,
+            "chroma_share": 0.0,
+            "control_change": 0.0,
+            "de_mean": 0.0,
+            "de_share": 0.0,
+            "disp_p90_width": 0.0,
+            "light_share": 0.0,
+            "moved4_share": 0.0
+          },
+          "window_s": [
+            1.5,
+            4.5
+          ]
+        }
+      },
+      "dynamics_plus_12db": {
+        "mean": {
+          "chroma_share": 0.0,
+          "control_change": 0.010643232845922215,
+          "de_mean": 0.03834604315676869,
+          "de_share": 0.3562765751425212,
+          "light_share": 0.35610188920500657,
+          "moved4_share": 0.018382507281453218,
+          "visible_share": 0.9999774948559671
+        },
+        "meets_colour_target": true,
+        "meets_structure_target": false,
+        "peak": {
+          "camera_change": 0.3288410007953644,
+          "chroma_share": 0.0,
+          "control_change": 0.021689269388999954,
+          "de_mean": 0.04627659922210033,
+          "de_share": 0.4169761273209549,
+          "disp_p90_width": 0.028047733370492208,
+          "light_share": 0.41687967205208587,
+          "moved4_share": 0.06896551724137931
+        },
+        "window_s": [
+          1.5,
+          4.5
+        ]
+      },
+      "equal_energy_inharmonic_change": {
+        "mean": {
+          "chroma_share": 0.0,
+          "control_change": 0.009198102943311113,
+          "de_mean": 0.027251057878637342,
+          "de_share": 0.25874193506036797,
+          "light_share": 0.2586069005522416,
+          "moved4_share": 0.001936228160504515,
+          "visible_share": 0.9999780306927296
+        },
+        "meets_colour_target": true,
+        "meets_structure_target": false,
+        "peak": {
+          "camera_change": 0.10005094110965729,
+          "chroma_share": 0.0,
+          "control_change": 0.02205623061999995,
+          "de_mean": 0.03281378457153618,
+          "de_share": 0.3787981093855503,
+          "disp_p90_width": 0.0,
+          "light_share": 0.378653419504196,
+          "moved4_share": 0.017857142857142856
+        },
+        "window_s": [
+          1.5,
+          4.5
+        ]
+      },
+      "equal_rms_chord_change": {
+        "mean": {
+          "chroma_share": 0.0,
+          "control_change": 0.014156920136755558,
+          "de_mean": 0.024610426049522797,
+          "de_share": 0.2519696496266883,
+          "light_share": 0.2517933551967996,
+          "moved4_share": 0.0004041740152851264,
+          "visible_share": 0.9999774948559671
+        },
+        "meets_colour_target": true,
+        "meets_structure_target": false,
+        "peak": {
+          "camera_change": 0.09325025230646133,
+          "chroma_share": 0.0,
+          "control_change": 0.02882117292100006,
+          "de_mean": 0.03242169977754713,
+          "de_share": 0.3822040028936581,
+          "disp_p90_width": 0.0,
+          "light_share": 0.3822040028936581,
+          "moved4_share": 0.018518518518518517
+        },
+        "window_s": [
+          1.5,
+          4.5
+        ]
+      },
+      "equal_rms_note_change": {
+        "mean": {
+          "chroma_share": 0.0,
+          "control_change": 0.00003859532024445,
+          "de_mean": 0.03473112942396582,
+          "de_share": 0.31443770972673296,
+          "light_share": 0.3142774911492417,
+          "moved4_share": 0.01037578534325589,
+          "visible_share": 0.9999774948559671
+        },
+        "meets_colour_target": true,
+        "meets_structure_target": false,
+        "peak": {
+          "camera_change": 0.09477771073579788,
+          "chroma_share": 0.0,
+          "control_change": 0.00004855759999999876,
+          "de_mean": 0.041643841662200295,
+          "de_share": 0.37718832891246684,
+          "disp_p90_width": 0.02147450846675865,
+          "light_share": 0.3770918736435978,
+          "moved4_share": 0.05357142857142857
+        },
+        "window_s": [
+          1.5,
+          4.5
+        ]
+      },
+      "hue_coverage_last_frame": {
+        "covered_arc_deg": 0,
+        "saturated_share": 0.0,
+        "sectors": 0,
+        "white_clipped_share": 0.0
+      },
+      "latency_equal_rms_chord": {
+        "first_difference": {
+          "events": 8,
+          "p50_s": 0.005366666666666742,
+          "p95_s": 0.010733333333333261,
+          "responded": 8,
+          "values_s": [
+            0.0,
+            -0.003766666666666474,
+            0.009133333333333438,
+            0.005366666666666742,
+            0.0016000000000000458,
+            -0.00216666666666665,
+            0.010733333333333261,
+            0.0069666666666665655
+          ]
+        },
+        "first_meaningful": {
+          "events": 8,
+          "p50_s": 0.09623333333333339,
+          "p95_s": 0.10696666666666665,
+          "responded": 8,
+          "values_s": [
+            0.08333333333333348,
+            0.09623333333333339,
+            0.0924666666666667,
+            0.10536666666666683,
+            0.0849333333333333,
+            0.09783333333333344,
+            0.09406666666666652,
+            0.10696666666666665
+          ]
+        },
+        "fps": 60,
+        "meaningful_rule": "≥ 0.5 % of pixels with OKLab ΔE ≥ 0.02"
+      },
+      "latency_onset": {
+        "first_difference": {
+          "events": 8,
+          "p50_s": 0.012900000000000134,
+          "p95_s": 0.018266666666666653,
+          "responded": 8,
+          "values_s": [
+            0.016666666666666607,
+            0.012900000000000134,
+            0.009133333333333438,
+            0.005366666666666742,
+            0.018266666666666653,
+            0.014499999999999957,
+            0.010733333333333261,
+            0.0069666666666665655
+          ]
+        },
+        "first_meaningful": {
+          "events": 8,
+          "p50_s": 0.016666666666666607,
+          "p95_s": 0.023633333333333395,
+          "responded": 8,
+          "values_s": [
+            0.016666666666666607,
+            0.012900000000000134,
+            0.009133333333333438,
+            0.02203333333333335,
+            0.018266666666666653,
+            0.014499999999999957,
+            0.010733333333333261,
+            0.023633333333333395
+          ]
+        },
+        "fps": 60,
+        "meaningful_rule": "≥ 0.5 % of pixels with OKLab ΔE ≥ 0.02"
+      },
+      "setup": "The Geometry of Silence",
+      "silence_vs_chord": {
+        "mean": {
+          "chroma_share": 0.0,
+          "control_change": 0.05711942147336189,
+          "de_mean": 0.05915867680551138,
+          "de_share": 0.46806292940980276,
+          "light_share": 0.4678521075442772,
+          "moved4_share": 0.2364731724705931,
+          "visible_share": 0.9999646347736628
+        },
+        "meets_colour_target": true,
+        "meets_structure_target": true,
+        "peak": {
+          "camera_change": 0.25109750032424927,
+          "chroma_share": 0.0,
+          "control_change": 0.09732792768499998,
+          "de_mean": 0.06965191394563051,
+          "de_share": 0.48755787037037035,
+          "disp_p90_width": 0.07007095857850891,
+          "light_share": 0.4874131944444444,
+          "moved4_share": 0.4716981132075472
+        },
+        "window_s": [
+          1.0,
+          4.5
+        ]
+      },
+      "white_clipped_share_loud": 0.0
+    }
+  ],
+  "size": [
+    192,
+    108
+  ],
+  "stargate_version": "0.1.0",
+  "targets": "colour: ΔE ≥ 0.03 on ≥ 20 % of visible pixels (peak frame); structure: control change ≥ 0.03 of its range and ≥ 1 textured block displaced ≥ 4 % of the width",
+  "tool": "cargo xtask co-measure"
+}

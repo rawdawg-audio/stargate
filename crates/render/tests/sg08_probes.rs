@@ -90,7 +90,7 @@ fn the_rasterized_tiling_is_the_cpu_tiling() {
         twin.advance(&vs, &limits);
         let inst = &twin.slot(0).unwrap().instances;
         let tris: Vec<([f64; 2], [f64; 2], [f64; 2], f32, f32)> = inst
-            .chunks(8)
+            .chunks(sg_geometry::engines::quasicrystal::INSTANCE_FLOATS)
             .map(|c| ([c[0] as f64, c[1] as f64], [c[2] as f64, c[3] as f64], [c[4] as f64, c[5] as f64], c[6], c[7]))
             .collect();
         let edge = u.extra[0][0] as f64;
@@ -174,7 +174,13 @@ fn edge_glow_lights_only_tile_edges() {
         let mut images = Vec::new();
         let mut last = None;
         for density in [0.0, 100.0] {
-            let vs = common::state(SceneId::Quasicrystal, variant, None, 0.5, &[(ParamId::Density, density), (ParamId::Deformation, 0.0)]);
+            let mut vs =
+                common::state(SceneId::Quasicrystal, variant, None, 0.5, &[(ParamId::Density, density), (ParamId::Deformation, 0.0)]);
+            // Look down over the tiles (the gliding camera otherwise faces the
+            // horizon, where tiles are a few pixels across).
+            vs.view = [0.0, -0.7];
+            // A still frame: the engine must not move between the two renders.
+            vs.dt = 0.0;
             r.render(&vs, &limits, w, h).unwrap();
             images.push(r.read_hdr().unwrap().2);
             last = Some(vs);
@@ -187,7 +193,7 @@ fn edge_glow_lights_only_tile_edges() {
             .slot(0)
             .unwrap()
             .instances
-            .chunks(8)
+            .chunks(sg_geometry::engines::quasicrystal::INSTANCE_FLOATS)
             .map(|c| ([c[0] as f64, c[1] as f64], [c[2] as f64, c[3] as f64], [c[4] as f64, c[5] as f64], c[6], c[7]))
             .collect();
         let edge = u.extra[0][0] as f64;
@@ -212,6 +218,15 @@ fn edge_glow_lights_only_tile_edges() {
                 if de > 0.06 * edge + 3.0 * foot {
                     away += 1;
                     away_same += (diff < 2e-3) as usize;
+                    if diff >= 2e-3 && std::env::var_os("SG_GLOW_TRACE").is_some() {
+                        println!(
+                            "px {pxl},{py}: de/edge {:.3} foot/edge {:.4} diag/foot {:.2} diff {diff:.4} rd.y {:.3}",
+                            de / edge,
+                            foot / edge,
+                            seg(gp, tr.1, tr.2) / foot,
+                            rd[1]
+                        );
+                    }
                     near_diag += (seg(gp, tr.1, tr.2) < 2.0 * foot) as usize;
                 } else if de < 0.005 * edge {
                     on_edge += 1;
@@ -258,7 +273,7 @@ fn curvature_well_kernel_bends_rays_as_the_cpu_does() {
             for pxl in 0..w {
                 let sp = screen(pxl, py, w, h);
                 let rd = norm3(add3(add3(scale3(right, sp[0]), scale3(up, sp[1])), scale3(fwd, focal)));
-                let t = lens.trace(eye, rd, steps);
+                let t = lens.trace_from(eye, rd, steps, sg_geometry::lensing::STEP_FACTOR, u.extra[5][2] as u8);
                 let o = ((py * w + pxl) * 4) as usize;
                 let gpu_dir = [px[o] as f64, px[o + 1] as f64, px[o + 2] as f64];
                 let flag = px[o + 3].round() as i32;

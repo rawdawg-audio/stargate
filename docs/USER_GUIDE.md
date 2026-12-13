@@ -51,6 +51,12 @@ focus, and only those keys; everything else goes to your host.
 | Stereo | how much width, balance and correlation move it |
 | Scale, Curvature radius, Symmetry, Deformation, Dimension rotation, Density | scene-specific; the tooltip says what each means in the current scene, and which variants use it |
 | Seed | deterministic starting state (same seed, same scene, same start) |
+| Response Style | how fast the visuals answer the music: **Legacy** (the 0.1 smoothing, what old sessions load with), **Drone** (slow, for sustained music), **Balanced** (default), **Performance** (fastest: attacks and chord changes answer within a few frames) |
+| Scene Extension | Off uses Scene; otherwise picks a newer engine (Kaleidoscopic Infinity, Cosmic Odyssey) and overrides Scene, which keeps its value. The editor's scene list shows all fifteen and sets both for you |
+| Palette Extension | Off uses Palette; otherwise picks a full-spectrum map (Full Spectrum, Plasma, Turbo-inspired, Inferno-inspired, Iridescence, Cosmic Aurora, Psychedelic Cycles). The editor shows each palette as a gradient strip |
+| Color Mapping | what chooses the colour: the scene's own scalar (Native), its geometry, depth, the integrated flow, the spectrum (pitch classes and peaks colour separate regions), or a hybrid |
+| Spectral Color | how much the music's pitch classes and spectral peaks colour separate regions of the scene |
+| Color Motion, Saturation, Reverse Palette | colours travelling through the palette (signed), saturation (100 % as designed), palette run from its other end |
 | Pause visuals | freezes the visuals (automatable; audio is never paused) |
 
 **Seeds.** Changing the seed restarts the scene from another deterministic starting state, through
@@ -74,19 +80,35 @@ Each scene and its variants, with the mathematics behind them, is described in
 * **Hyperspace** — the five regular polytopes of four dimensions rotating in 4D.
 * **One-Sided Universe** — the Möbius strip and two Klein bottles; the markers come back on the
   other face after each lap.
-* **Impossible Cathedral** — a staircase that rises forever, and a corridor that closes after two
-  right turns. A doorway joins the building to itself; nothing in it is a trick of perspective.
+* **Paradox** (formerly Impossible Cathedral) — impossible architecture floating in a void. *Eternal
+  Ascent*: a staircase circuit that rises forever. *Spatial Contradiction*: walkways that close after
+  two right turns, and a tribar that only closes from one place. *Gravity Paradox*: a frame whose
+  every doorway turns gravity a quarter turn. *Recursive Megastructure*: a structure that contains
+  smaller copies of itself, travelled through without end. Doorways (and, for the recursion, a
+  change of scale) join the space to itself; the camera keeps pulling back to show it from outside.
 * **Chaotic Attractor** — Lorenz, Rössler, Aizawa, Thomas. Scale moves the system's parameter only
   through values where it is chaotic.
 * **Gyroid Ocean** — the gyroid, Schwarz P and D labyrinths, and a helicoid staircase.
 * **Quasicrystal** — Penrose rhombs and Ammann–Beenker tiles; Dimension rotation shifts the
   Ammann–Beenker window (tiles flip locally).
-* **Curvature Well** — lensing rings, a binary lens, and a two-sided throat. An artistic
-  approximation, not general relativity.
+* **Curvature Well** — lensing rings with a luminous disk, a binary lens, and a two-sided throat
+  the camera passes through. An artistic approximation, not general relativity.
+* **Kaleidoscopic Infinity** — patterns folded by N mirrors (3 to 24): a nested mandala, an endless
+  mirrored tunnel, a fractal prism. Each frame has exactly the mirrors' symmetry; chords step the
+  number of mirrors (with a short cross-fade), each spectral peak lights its own layer.
+* **Cosmic Odyssey** — a journey through a seeded universe: star fields, planets and moons, ringed
+  gas giants with asteroid belts, nebulae, voids and dark bodies with burning disks. *Interstellar
+  Drift* is slow; *Relativistic Flight* streaks and crowds the sky forward (cinematic, not
+  physics); *Beyond Andromeda* crosses star clouds toward a spiral galaxy; *Singularity Passage*
+  flies through the throat of a dark body into the next region. Travel is the speed (negative
+  flies backward); the music accelerates it, chord changes surge it (at most every 4 s), and
+  Symmetry turns the view toward passing worlds. Scales and speeds are artistic.
 
 ## Presets
 
-Sixteen factory presets cover every engine. Choosing one updates the parameters as one coherent
+Thirty factory presets cover every engine; the sixteen of 0.1 keep their names, and fourteen are
+new (Paradox, Kaleidoscopic Infinity, Cosmic Odyssey, and the reworked Gyroid Ocean and Quasicrystal). Each says in
+its description which response style it uses. Choosing one updates the parameters as one coherent
 change your host can undo; bypass and Pause visuals are left as they are.
 
 **Your presets.** Panel › Preset library: type a name and **Save** (an existing file is never
@@ -104,9 +126,12 @@ never applied.
 
 Panel › Modulation: up to 12 routes from an analysis source (RMS, peak, seven bands, centroid,
 spread, entropy, flux, onset, gated pitch, pitch confidence, harmonicity, stereo correlation, width
-and balance, slow evolution) to a destination (scale, curvature radius, camera travel, density,
-fine detail, emission, hue, palette warmth, complexity, ripple, symmetry, left/right field,
-rotation plane, deformation). Each route has a signed amount, a response time, a polarity and a
+and balance, slow evolution; and since 0.2 the fast level, dynamics, musical change, spectral
+change, sub/bass/high attacks, register, chroma spread and peak spread) to a destination (scale,
+curvature radius, camera travel, density, fine detail, emission, hue, palette warmth, complexity,
+ripple, symmetry, left/right field, rotation plane, deformation; since 0.2 colour phase, colour
+spread and pulse). The response style decides how fast each kind of source answers: attacks on a
+fast layer, chords and changes on a musical layer, level and evolution on a slow one. Each route has a signed amount, a response time, a polarity and a
 curve. Routes to a destination the current scene does not have are marked "(n/a)" and do
 nothing. Audio amount scales them all; at 0 the scene ignores the audio exactly.
 
@@ -114,7 +139,8 @@ nothing. Audio amount scales them all; at 0 the scene ignores the audio exactly.
 
 Panel › Rendering: quality tier (Low ½ resolution, Medium ¾, High full; each caps ray steps and
 iterations), frame-rate cap (30 or 60), Comfort mode (on by default: slower transitions, less
-bloom and ripple), Analysis strip. These are your preferences, saved with the session but not
+bloom and ripple, slower crossfades of the kaleidoscope's mirrors, and in Cosmic Odyssey a lower
+top speed, shorter streaks and less roll), Analysis strip. These are your preferences, saved with the session but not
 automatable.
 
 The visuals move continuously. Every scene is tested against flashing, but photosensitivity safety

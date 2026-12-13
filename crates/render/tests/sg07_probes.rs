@@ -113,9 +113,9 @@ fn walking_through_the_doorway_is_seamless_while_the_camera_jumps_by_the_holonom
     let Some(g) = common::gpu() else { return };
     let mut r = Renderer::new(g).unwrap();
     let (w, h) = (96u32, 54u32);
-    for variant in 0..2 {
+    for variant in 0..3 {
         let mut p = ParamValues::default();
-        p.set(ParamId::Scene, SceneId::ImpossibleCathedral.index() as f64);
+        p.select_scene(SceneId::Paradox);
         p.set(ParamId::Variant, variant as f64);
         // Walk slowly forwards: the seeded start lies a little before the doorway.
         p.set(ParamId::Travel, 0.3);
@@ -178,8 +178,17 @@ fn walking_through_the_doorway_is_seamless_while_the_camera_jumps_by_the_holonom
         if variant == 0 {
             let hh = rise(0.2) as f32;
             assert!(((before[1] - after[1]) - hh).abs() < 0.15, "variant 0: fell {} (rise {hh})", before[1] - after[1]);
-        } else {
+        } else if variant == 1 {
             assert!(((before[2] - after[2]) - 2.0 * S as f32).abs() < 0.2, "variant 1: z {} → {}", before[2], after[2]);
+        } else {
+            // Cross halls: back to the start of the nave, rolled a quarter
+            // turn about its axis (y → z, z → −y).
+            let hl = sg_geometry::portals::HALL_L as f32;
+            assert!((before[0] - after[0] - hl).abs() < 0.2, "variant 2: x {} → {}", before[0], after[0]);
+            assert!(
+                (after[1] + before[2]).abs() < 0.05 && (after[2] - before[1]).abs() < 0.05,
+                "variant 2: not rolled: {before:?} → {after:?}"
+            );
         }
         // … while before it every ray looked through the door and after it
         // none does …
@@ -189,6 +198,70 @@ fn walking_through_the_doorway_is_seamless_while_the_camera_jumps_by_the_holonom
         assert!(at.hit_agreement >= walk_hit - 0.005, "variant {variant}: hits appear or vanish at the doorway");
         assert!(at.colour <= 1.5 * walk_colour + 1e-3, "variant {variant}: visible seam at the doorway");
     }
+}
+
+/// Paradox, Recursive Megastructure: when the camera's level reaches 1 it
+/// is re-expressed by the similarity's inverse — its coordinates jump by a
+/// factor 1/REC_S — and, the scene being self-similar, the picture changes
+/// no more than on an ordinary step.
+#[test]
+fn the_recursive_re_expression_is_seamless_while_the_coordinates_rescale() {
+    let Some(g) = common::gpu() else { return };
+    let (w, h) = (96u32, 54u32);
+    let mut p = ParamValues::default();
+    p.select_scene(SceneId::Paradox);
+    p.set(ParamId::Variant, 3.0);
+    p.set(ParamId::Travel, 0.6);
+    let prefs = Prefs { comfort: false, ..Prefs::default() };
+    // A deterministic flight: frames of 1/30 s, then (from frame `fine_from`)
+    // steps of 1/1500 s. Returns per step the colour change and the
+    // camera's coordinate ratio; stops after the re-expression.
+    let fly = |fine_from: usize| -> Vec<(f32, f32)> {
+        let mut r = Renderer::new(g.clone()).unwrap();
+        let mut sim = Simulation::with_params(&p);
+        let mut prev: Option<([f32; 4], Vec<f32>)> = None;
+        let mut out = Vec::new();
+        for i in 0..fine_from + 400 {
+            let dt = if i < fine_from { 1.0 / 30.0 } else { 1.0 / 1500.0 };
+            let vs = sim.step(&StepInput { params: &p, routes: &[], prefs: &prefs, features: None, dt, view: [0.0, 0.0] });
+            r.render(&vs, &limits(), w, h).unwrap();
+            let (_, _, colour) = r.read_hdr().unwrap();
+            let cam = r.last_uniforms().cam_pos;
+            if let Some((pcam, pcol)) = &prev {
+                let n = colour.len() / 4;
+                let change =
+                    colour.chunks(4).zip(pcol.chunks(4)).map(|(a, b)| (0..3).map(|k| (a[k] - b[k]).abs()).sum::<f32>()).sum::<f32>()
+                        / n as f32;
+                let ratio = (cam[0] * cam[0] + cam[1] * cam[1] + cam[2] * cam[2]).sqrt()
+                    / (pcam[0] * pcam[0] + pcam[1] * pcam[1] + pcam[2] * pcam[2]).sqrt();
+                out.push((change, ratio));
+                if ratio > 1.5 {
+                    break;
+                }
+            }
+            prev = Some((cam, colour));
+        }
+        out
+    };
+    // First the coarse flight finds the frame of the re-expression…
+    let coarse = fly(usize::MAX / 2);
+    let seam = coarse.iter().position(|s| s.1 > 1.5).expect("the camera never reached the next level");
+    let ratio = coarse[seam].1;
+    // …then the same flight again, crossing it in steps of 1/1500 s: the
+    // motion between two steps is tiny, so a pop of the levels (weights or
+    // colours keyed to the absolute level) would stand out.
+    let fine = fly(seam.saturating_sub(2));
+    let at = fine.iter().position(|s| s.1 > 1.5).expect("the fine flight did not reach the re-expression");
+    let change = fine[at].0;
+    let before = &fine[at.saturating_sub(20)..at];
+    let ordinary = before.iter().map(|s| s.0).fold(0.0f32, f32::max);
+    println!(
+        "recursion: coordinates ×{ratio:.3} (1/REC_S = {:.3}); colour change at the re-expression {change:.5}, ordinary 1/1500 s steps ≤ {ordinary:.5}",
+        1.0 / sg_geometry::portals::REC_S
+    );
+    assert!(before.len() >= 10, "too few fine steps before the re-expression");
+    assert!((ratio as f64 - 1.0 / sg_geometry::portals::REC_S).abs() < 0.05, "the jump is not the similarity");
+    assert!(change <= 3.0 * ordinary + 2e-3, "visible seam at the re-expression");
 }
 
 /// How much the picture changed between two consecutive frames.

@@ -1,0 +1,160 @@
+{
+  "adapter": "NVIDIA GeForce RTX 3050 Laptop GPU · Dx12 · DiscreteGpu · 32.0.15.7283",
+  "analysis_x_realtime": 97.31474556816484,
+  "audio_note": "copy_exact + AudioTap::after_block, the work of both adapters' process(), timed in this process (not through a host)",
+  "audio_path": [
+    {
+      "block": 32,
+      "deadline_ns": 666666.6666666666,
+      "max_ns": 52400.0,
+      "p50_ns": 0.0,
+      "p95_ns": 100.0,
+      "p99_ns": 100.0,
+      "tap": false
+    },
+    {
+      "block": 32,
+      "deadline_ns": 666666.6666666666,
+      "max_ns": 198800.0,
+      "p50_ns": 100.0,
+      "p95_ns": 100.0,
+      "p99_ns": 100.0,
+      "tap": true
+    },
+    {
+      "block": 256,
+      "deadline_ns": 5333333.333333333,
+      "max_ns": 7800.0,
+      "p50_ns": 0.0,
+      "p95_ns": 100.0,
+      "p99_ns": 100.0,
+      "tap": false
+    },
+    {
+      "block": 256,
+      "deadline_ns": 5333333.333333333,
+      "max_ns": 20800.0,
+      "p50_ns": 300.0,
+      "p95_ns": 300.0,
+      "p99_ns": 400.0,
+      "tap": true
+    },
+    {
+      "block": 1024,
+      "deadline_ns": 21333333.333333332,
+      "max_ns": 7500.0,
+      "p50_ns": 100.0,
+      "p95_ns": 100.0,
+      "p99_ns": 100.0,
+      "tap": false
+    },
+    {
+      "block": 1024,
+      "deadline_ns": 21333333.333333332,
+      "max_ns": 111700.0,
+      "p50_ns": 900.0,
+      "p95_ns": 1100.0,
+      "p99_ns": 1200.0,
+      "tap": true
+    }
+  ],
+  "build": "release",
+  "gpu": [
+    {
+      "median_ms": 1.6528999999999998,
+      "p95_ms": 1.7815,
+      "scene": "Slit Gate",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 0.7198,
+      "p95_ms": 0.9039,
+      "scene": "Julia Abyss",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 1.1950999999999998,
+      "p95_ms": 1.4081000000000001,
+      "scene": "Mandelbulb",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 4.3633999999999995,
+      "p95_ms": 4.682300000000001,
+      "scene": "Mandelbox / IFS Cathedral",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 1.5789,
+      "p95_ms": 1.6726,
+      "scene": "Hyperbolic Labyrinth",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 10.905,
+      "p95_ms": 12.497100000000001,
+      "scene": "Spherical Continuum",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 0.2842,
+      "p95_ms": 0.4607,
+      "scene": "Hyperspace",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 0.339,
+      "p95_ms": 0.5052,
+      "scene": "One-Sided Universe",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 3.1740000000000004,
+      "p95_ms": 3.3658,
+      "scene": "Paradox",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 0.9429,
+      "p95_ms": 1.0398,
+      "scene": "Chaotic Attractor",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 0.9477,
+      "p95_ms": 0.9797,
+      "scene": "Gyroid Ocean",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 0.7985,
+      "p95_ms": 0.9537,
+      "scene": "Quasicrystal",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 1.8451,
+      "p95_ms": 1.9964000000000002,
+      "scene": "Curvature Well",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 3.2538,
+      "p95_ms": 3.9731,
+      "scene": "Kaleidoscopic Infinity",
+      "tier": "medium"
+    },
+    {
+      "median_ms": 4.6547,
+      "p95_ms": 5.2832,
+      "scene": "Cosmic Odyssey",
+      "tier": "medium"
+    }
+  ],
+  "gpu_frames": 30,
+  "gpu_height": 720,
+  "gpu_width": 1280,
+  "note": "Measured on this machine and adapter; the TDD's frame-rate targets are for benchmarked discrete GPUs.",
+  "stargate_version": "0.1.0",
+  "tool": "cargo xtask bench"
+}

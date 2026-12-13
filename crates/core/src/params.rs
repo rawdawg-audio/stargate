@@ -4,17 +4,27 @@
 //! (plain values), VST3 (normalized values through
 //! [`ParamDesc::to_normalized`] / [`ParamDesc::to_plain`]), the editor and the
 //! simulation. Values are stored in **plain** (physical) units everywhere.
-//! IDs (1…24) and keys are append-only and never repurposed (ADR 0001);
-//! `stable_schema_snapshot` pins them.
+//! IDs (1…32) and keys are append-only and never repurposed (ADR 0001,
+//! ADR 0005); `tests/co11_compat.rs` pins the 24 of release v0.2.0, ranges
+//! and normalized mappings included.
+//!
+//! Catalogue extensions (ADR 0005 decision 4): the released Scene (0…12)
+//! and Palette (0…7) keep their ranges, so stored normalized automation
+//! means what it meant. New engines and palettes are chosen by the
+//! appended selectors `scene_extension` / `palette_extension`, which
+//! override the classic value while they are not 0. [`ParamValues::scene`]
+//! and [`ParamValues::palette`] resolve the pair: every consumer uses them.
 //!
 //! No parameter changes audio. Every one of them only steers analysis,
 //! mapping or rendering; `bypass` only stops the analysis capture.
 
-use crate::scenes::{SceneId, SCENE_COUNT, VARIANT_SLOTS};
+use crate::scenes::{SceneId, LEGACY_SCENE_COUNT, SCENE_EXTENSIONS, VARIANT_SLOTS};
 use std::fmt::Write as _;
 
 /// Number of parameters.
-pub const PARAM_COUNT: usize = 24;
+pub const PARAM_COUNT: usize = 32;
+/// Parameters of release v0.2.0 (state version 1).
+pub const LEGACY_PARAM_COUNT: usize = 24;
 
 /// Stable parameter identity. The discriminant is the index into
 /// [`DESCRIPTORS`]; the host-visible numeric ID is [`ParamId::id`] (1…24).
@@ -45,6 +55,14 @@ pub enum ParamId {
     Seed = 21,
     PauseVisual = 22,
     Bypass = 23,
+    SceneExtension = 24,
+    PaletteExtension = 25,
+    ResponseProfile = 26,
+    ColorCycle = 27,
+    Saturation = 28,
+    ColorMapping = 29,
+    SpectralColor = 30,
+    ReversePalette = 31,
 }
 
 impl ParamId {
@@ -74,6 +92,14 @@ impl ParamId {
         ParamId::Seed,
         ParamId::PauseVisual,
         ParamId::Bypass,
+        ParamId::SceneExtension,
+        ParamId::PaletteExtension,
+        ParamId::ResponseProfile,
+        ParamId::ColorCycle,
+        ParamId::Saturation,
+        ParamId::ColorMapping,
+        ParamId::SpectralColor,
+        ParamId::ReversePalette,
     ];
 
     #[inline]
@@ -81,7 +107,7 @@ impl ParamId {
         self as usize
     }
 
-    /// Host-visible stable numeric ID (1…24, TDD §6).
+    /// Host-visible stable numeric ID (1…32, TDD §6, ADR 0005).
     #[inline]
     pub const fn id(self) -> u32 {
         self as u32 + 1
@@ -131,6 +157,7 @@ pub enum Group {
     Motion,
     Geometry,
     Look,
+    Color,
     Utility,
 }
 
@@ -144,6 +171,8 @@ pub enum Unit {
     Degrees,
     Ev,
     Multiplier,
+    /// Signed cycles per second.
+    CyclesPerSecond,
 }
 
 /// Everything known about one parameter.
@@ -173,6 +202,73 @@ pub struct ParamDesc {
 /// Names of the eight stable palettes (index = plain value).
 pub const PALETTE_NAMES: [&str; 8] =
     ["Deep indigo / cyan / gold", "Ember", "Glacier", "Aurora", "Monolith", "Nebula violet", "Solar", "Abyssal green"];
+/// Values of `palette_extension` (0 = use the classic palette).
+pub const PALETTE_EXTENSION_NAMES: [&str; 8] = [
+    "Off (classic palette)",
+    "Full Spectrum",
+    "Plasma",
+    "Turbo-inspired",
+    "Inferno-inspired",
+    "Iridescence",
+    "Cosmic Aurora",
+    "Psychedelic Cycles",
+];
+/// Every palette in effective-index order: 0…7 classic, 8…14 extension.
+pub const PALETTE_COUNT: usize = 15;
+pub fn palette_name(effective: usize) -> &'static str {
+    if effective < 8 {
+        PALETTE_NAMES[effective]
+    } else {
+        PALETTE_EXTENSION_NAMES[(effective - 7).min(7)]
+    }
+}
+/// Values of `scene_extension` (0 = use the classic scene).
+pub const SCENE_EXTENSION_NAMES: [&str; 3] = ["Off (classic scene)", "Kaleidoscopic Infinity", "Cosmic Odyssey"];
+/// Values of `response_profile`.
+pub const RESPONSE_PROFILE_NAMES: [&str; 4] = ["Legacy", "Drone", "Balanced", "Performance"];
+/// Values of `color_mapping`.
+pub const COLOR_MAPPING_NAMES: [&str; 6] = ["Native", "Geometry", "Depth", "Flow", "Spectrum", "Hybrid"];
+
+/// How fast the visuals answer the music (ADR 0005 decision 2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResponseProfile {
+    /// Release v0.2.0 behaviour: every feature smoothed with attack 0.12·R
+    /// and release R, then each route by its own response.
+    Legacy,
+    Drone,
+    Balanced,
+    Performance,
+}
+
+impl ResponseProfile {
+    pub const ALL: [ResponseProfile; 4] =
+        [ResponseProfile::Legacy, ResponseProfile::Drone, ResponseProfile::Balanced, ResponseProfile::Performance];
+    pub fn name(self) -> &'static str {
+        RESPONSE_PROFILE_NAMES[self as usize]
+    }
+}
+
+/// Source of the palette coordinate (Chromatic Odyssey addendum §6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ColorMapping {
+    Native,
+    Geometry,
+    Depth,
+    Flow,
+    Spectrum,
+    Hybrid,
+}
+
+impl ColorMapping {
+    pub const ALL: [ColorMapping; 6] = [
+        ColorMapping::Native,
+        ColorMapping::Geometry,
+        ColorMapping::Depth,
+        ColorMapping::Flow,
+        ColorMapping::Spectrum,
+        ColorMapping::Hybrid,
+    ];
+}
 
 const fn p(
     id: ParamId,
@@ -218,11 +314,11 @@ pub static DESCRIPTORS: [ParamDesc; PARAM_COUNT] = [
         "Scene",
         K::Enum,
         U::None,
-        (0.0, (SCENE_COUNT - 1) as f64, 0.0),
+        (0.0, (LEGACY_SCENE_COUNT - 1) as f64, 0.0),
         Linear,
         G::Scene,
         0,
-        "Geometry engine. Changing it fades through dark (comfort) and resets the camera.",
+        "Geometry engine of the classic catalogue (0–12). Scene Extension overrides it while not Off. Changing it fades through dark (comfort) and resets the camera.",
     ),
     p(
         P::Variant,
@@ -403,7 +499,7 @@ pub static DESCRIPTORS: [ParamDesc; PARAM_COUNT] = [
         Linear,
         G::Look,
         0,
-        "One of eight original procedural palettes.",
+        "One of eight original procedural palettes. Palette Extension overrides it while not Off.",
     ),
     p(P::Exposure, "exposure", "Exposure", K::Float, U::Ev, (-4.0, 3.0, -0.5), Linear, G::Look, 1, "Exposure before tone mapping."),
     p(P::Bloom, "bloom", "Bloom", K::Float, U::Percent, (0.0, 100.0, 25.0), Linear, G::Look, 0, "Restrained glow around bright structure."),
@@ -467,6 +563,102 @@ pub static DESCRIPTORS: [ParamDesc; PARAM_COUNT] = [
         0,
         "Host bypass: audio passes identically (as always) and the analysis capture stops.",
     ),
+    p(
+        P::SceneExtension,
+        "scene_extension",
+        "Scene Extension",
+        K::Enum,
+        U::None,
+        (0.0, 2.0, 0.0),
+        Linear,
+        G::Scene,
+        0,
+        "Off uses Scene; otherwise selects a newer engine (Kaleidoscopic Infinity, Cosmic Odyssey) and overrides Scene, which keeps its value.",
+    ),
+    p(
+        P::PaletteExtension,
+        "palette_extension",
+        "Palette Extension",
+        K::Enum,
+        U::None,
+        (0.0, 7.0, 0.0),
+        Linear,
+        G::Look,
+        0,
+        "Off uses Palette; otherwise selects a full-spectrum transfer map and overrides Palette, which keeps its value.",
+    ),
+    p(
+        P::ResponseProfile,
+        "response_profile",
+        "Response Style",
+        K::Enum,
+        U::None,
+        (0.0, 3.0, 2.0),
+        Linear,
+        G::Audio,
+        0,
+        "How fast the visuals answer: Legacy (release 0.2.0 smoothing), Drone (slow), Balanced, Performance (fastest).",
+    ),
+    p(
+        P::ColorCycle,
+        "color_cycle",
+        "Color Motion",
+        K::Float,
+        U::CyclesPerSecond,
+        (-1.0, 1.0, 0.0),
+        Linear,
+        G::Color,
+        2,
+        "Signed speed at which colours travel through the palette (0 = still).",
+    ),
+    p(
+        P::Saturation,
+        "saturation",
+        "Saturation",
+        K::Float,
+        U::Percent,
+        (0.0, 100.0, 100.0),
+        Linear,
+        G::Color,
+        0,
+        "Colour saturation of the palette (100 % = as designed, 0 % = monochrome).",
+    ),
+    p(
+        P::ColorMapping,
+        "color_mapping",
+        "Color Mapping",
+        K::Enum,
+        U::None,
+        (0.0, 5.0, 0.0),
+        Linear,
+        G::Color,
+        0,
+        "What chooses the colour: the scene's own scalar, geometry, depth, flow, the spectrum, or a hybrid.",
+    ),
+    p(
+        P::SpectralColor,
+        "spectral_color",
+        "Spectral Color",
+        K::Float,
+        U::Percent,
+        (0.0, 100.0, 0.0),
+        Linear,
+        G::Color,
+        0,
+        "How much the pitch classes and spectral peaks of the music colour separate regions of the scene.",
+    ),
+    p(
+        P::ReversePalette,
+        "reverse_palette",
+        "Reverse Palette",
+        K::Bool,
+        U::None,
+        (0.0, 1.0, 0.0),
+        Linear,
+        G::Color,
+        0,
+        "Runs the palette from its other end.",
+    ),
 ];
 
 impl ParamDesc {
@@ -521,9 +713,15 @@ impl ParamDesc {
         let mut s = String::new();
         match (self.id, self.kind) {
             (ParamId::Scene, _) => {
-                let i = v.round().clamp(0.0, (SCENE_COUNT - 1) as f64) as usize;
+                // Classic catalogue only: the extension engines are named by
+                // `scene_extension`.
+                let i = v.round().clamp(0.0, (LEGACY_SCENE_COUNT - 1) as f64) as usize;
                 s.push_str(SceneId::ALL[i].name());
             }
+            (ParamId::SceneExtension, _) => s.push_str(SCENE_EXTENSION_NAMES[v.round().clamp(0.0, 2.0) as usize]),
+            (ParamId::PaletteExtension, _) => s.push_str(PALETTE_EXTENSION_NAMES[v.round().clamp(0.0, 7.0) as usize]),
+            (ParamId::ResponseProfile, _) => s.push_str(RESPONSE_PROFILE_NAMES[v.round().clamp(0.0, 3.0) as usize]),
+            (ParamId::ColorMapping, _) => s.push_str(COLOR_MAPPING_NAMES[v.round().clamp(0.0, 5.0) as usize]),
             (ParamId::Palette, _) => {
                 let i = v.round().clamp(0.0, 7.0) as usize;
                 s.push_str(PALETTE_NAMES[i]);
@@ -542,6 +740,7 @@ impl ParamDesc {
                     Unit::Degrees => write!(s, "{v:.d$}°"),
                     Unit::Ev => write!(s, "{v:+.d$} EV"),
                     Unit::Multiplier => write!(s, "×{v:.d$}"),
+                    Unit::CyclesPerSecond => write!(s, "{v:+.d$} cyc/s"),
                 };
             }
         }
@@ -552,9 +751,24 @@ impl ParamDesc {
     pub fn parse_plain(&self, text: &str) -> Option<f64> {
         let t = text.trim();
         if self.id == ParamId::Scene {
-            if let Some(s) = SceneId::ALL.iter().find(|s| s.name().eq_ignore_ascii_case(t)) {
+            if let Some(s) = SceneId::ALL[..LEGACY_SCENE_COUNT].iter().find(|s| s.name().eq_ignore_ascii_case(t)) {
                 return Some(s.index() as f64);
             }
+            // Engine 8's release name (renamed Paradox at the owner's
+            // request): text a host stored still parses.
+            if t.eq_ignore_ascii_case("Impossible Cathedral") {
+                return Some(SceneId::Paradox.index() as f64);
+            }
+        }
+        let named: &[&str] = match self.id {
+            ParamId::SceneExtension => &SCENE_EXTENSION_NAMES,
+            ParamId::PaletteExtension => &PALETTE_EXTENSION_NAMES,
+            ParamId::ResponseProfile => &RESPONSE_PROFILE_NAMES,
+            ParamId::ColorMapping => &COLOR_MAPPING_NAMES,
+            _ => &[],
+        };
+        if let Some(i) = named.iter().position(|n| n.eq_ignore_ascii_case(t)) {
+            return Some(i as f64);
         }
         if self.id == ParamId::Palette {
             if let Some(i) = PALETTE_NAMES.iter().position(|n| n.eq_ignore_ascii_case(t)) {
@@ -621,8 +835,82 @@ impl ParamValues {
         id.desc().to_normalized(self.get(id))
     }
 
+    /// The engine on screen: the extension engine while `scene_extension`
+    /// is not 0, otherwise the classic `scene`. The only resolution of the
+    /// pair (editor, simulation, renderer, offline and tests use it).
     pub fn scene(&self) -> SceneId {
-        SceneId::ALL[(self.get(ParamId::Scene).round() as usize).min(SCENE_COUNT - 1)]
+        let ext = self.get(ParamId::SceneExtension).round().clamp(0.0, SCENE_EXTENSIONS.len() as f64) as usize;
+        if ext > 0 {
+            SCENE_EXTENSIONS[ext - 1]
+        } else {
+            self.legacy_scene()
+        }
+    }
+
+    /// The classic `scene` value (dormant while an extension is selected).
+    pub fn legacy_scene(&self) -> SceneId {
+        SceneId::ALL[(self.get(ParamId::Scene).round().max(0.0) as usize).min(LEGACY_SCENE_COUNT - 1)]
+    }
+
+    /// Selects `scene` the way the unified editor selector does: a classic
+    /// engine sets `scene` and clears the extension; an extension engine
+    /// sets only the extension. Returns the edits made, in order.
+    pub fn select_scene(&mut self, scene: SceneId) -> [(ParamId, f64); 2] {
+        let edits = match SCENE_EXTENSIONS.iter().position(|s| *s == scene) {
+            Some(k) => [(ParamId::SceneExtension, (k + 1) as f64), (ParamId::Scene, self.get(ParamId::Scene))],
+            None => [(ParamId::Scene, scene.index() as f64), (ParamId::SceneExtension, 0.0)],
+        };
+        for (id, v) in edits {
+            self.set(id, v);
+        }
+        edits
+    }
+
+    /// Effective palette 0…14: 8 + (extension − 1) while `palette_extension`
+    /// is not 0, otherwise the classic `palette`.
+    pub fn palette(&self) -> usize {
+        let ext = self.get(ParamId::PaletteExtension).round().clamp(0.0, 7.0) as usize;
+        if ext > 0 {
+            7 + ext
+        } else {
+            self.get(ParamId::Palette).round().clamp(0.0, 7.0) as usize
+        }
+    }
+
+    /// The palette counterpart of [`ParamValues::select_scene`].
+    pub fn select_palette(&mut self, effective: usize) -> [(ParamId, f64); 2] {
+        let edits = if effective >= 8 {
+            [(ParamId::PaletteExtension, (effective.min(14) - 7) as f64), (ParamId::Palette, self.get(ParamId::Palette))]
+        } else {
+            [(ParamId::Palette, effective as f64), (ParamId::PaletteExtension, 0.0)]
+        };
+        for (id, v) in edits {
+            self.set(id, v);
+        }
+        edits
+    }
+
+    pub fn response_profile(&self) -> ResponseProfile {
+        ResponseProfile::ALL[self.get(ParamId::ResponseProfile).round().clamp(0.0, 3.0) as usize]
+    }
+
+    pub fn color_mapping(&self) -> ColorMapping {
+        ColorMapping::ALL[self.get(ParamId::ColorMapping).round().clamp(0.0, 5.0) as usize]
+    }
+
+    /// The values a version-1 document (release v0.2.0) implies for the
+    /// parameters it predates: no extension engine or palette, Legacy
+    /// response, no colour motion, full saturation, native mapping, no
+    /// spectral colour. Never the new instance defaults.
+    pub fn apply_v1_compatibility(&mut self) {
+        self.0[ParamId::SceneExtension.index()] = 0.0;
+        self.0[ParamId::PaletteExtension.index()] = 0.0;
+        self.0[ParamId::ResponseProfile.index()] = 0.0;
+        self.0[ParamId::ColorCycle.index()] = 0.0;
+        self.0[ParamId::Saturation.index()] = 100.0;
+        self.0[ParamId::ColorMapping.index()] = 0.0;
+        self.0[ParamId::SpectralColor.index()] = 0.0;
+        self.0[ParamId::ReversePalette.index()] = 0.0;
     }
 
     /// The variant actually rendered: the stored value clamped to the
@@ -671,6 +959,14 @@ mod tests {
             (22, "seed"),
             (23, "pause_visual"),
             (24, "bypass"),
+            (25, "scene_extension"),
+            (26, "palette_extension"),
+            (27, "response_profile"),
+            (28, "color_cycle"),
+            (29, "saturation"),
+            (30, "color_mapping"),
+            (31, "spectral_color"),
+            (32, "reverse_palette"),
         ];
         for (i, (id, key)) in expected.iter().enumerate() {
             let d = &DESCRIPTORS[i];
@@ -682,7 +978,7 @@ mod tests {
             assert!(d.min < d.max && d.default >= d.min && d.default <= d.max, "{key}");
         }
         assert_eq!(ParamId::from_id(0), None);
-        assert_eq!(ParamId::from_id(25), None);
+        assert_eq!(ParamId::from_id(33), None);
         assert!(DESCRIPTORS.iter().filter(|d| d.is_bypass).count() == 1);
     }
 
@@ -722,5 +1018,31 @@ mod tests {
         assert_eq!(v.effective_variant(), 4);
         v.set(ParamId::Scene, 2.0);
         assert_eq!(v.effective_variant(), 8);
+    }
+
+    #[test]
+    fn extensions_override_and_the_classic_value_stays_dormant() {
+        let mut v = ParamValues::default();
+        v.set(ParamId::Scene, 12.0);
+        v.set(ParamId::SceneExtension, 1.0);
+        assert_eq!(v.scene(), SceneId::KaleidoscopicInfinity);
+        // Automation of the classic value while the extension is on is
+        // stored but does not change the engine.
+        v.set(ParamId::Scene, 4.0);
+        assert_eq!(v.scene(), SceneId::KaleidoscopicInfinity);
+        assert_eq!(v.legacy_scene(), SceneId::HyperbolicLabyrinth);
+        v.select_scene(SceneId::GyroidOcean);
+        assert_eq!((v.scene(), v.get(ParamId::SceneExtension)), (SceneId::GyroidOcean, 0.0));
+        v.select_scene(SceneId::CosmicOdyssey);
+        assert_eq!((v.scene(), v.get(ParamId::Scene)), (SceneId::CosmicOdyssey, 10.0));
+        v.set(ParamId::Palette, 6.0);
+        assert_eq!(v.palette(), 6);
+        v.select_palette(8);
+        assert_eq!((v.palette(), v.get(ParamId::Palette), v.get(ParamId::PaletteExtension)), (8, 6.0, 1.0));
+        v.select_palette(3);
+        assert_eq!((v.palette(), v.get(ParamId::PaletteExtension)), (3, 0.0));
+        // The classic scene parameter never names an extension engine.
+        assert_eq!(ParamId::Scene.desc().parse_plain("Cosmic Odyssey"), None);
+        assert_eq!(ParamId::SceneExtension.desc().parse_plain("Cosmic Odyssey"), Some(2.0));
     }
 }

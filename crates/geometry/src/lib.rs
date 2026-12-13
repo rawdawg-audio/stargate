@@ -1,4 +1,4 @@
-//! Stargate geometry: the mathematics of the 13 engines on the CPU
+//! Stargate geometry: the mathematics of the 15 engines on the CPU
 //! (reference implementations used by tests and by the engines' own state)
 //! and their WGSL kernels.
 //!
@@ -8,10 +8,12 @@
 pub use bytemuck;
 
 pub mod attractors;
+pub mod cosmos;
 pub mod driver;
 pub mod engines;
 pub mod fractal;
 pub mod hyperbolic;
+pub mod kaleido;
 pub mod lensing;
 pub mod math;
 pub mod palette;
@@ -40,11 +42,13 @@ pub fn kernel(scene: SceneId) -> Option<&'static str> {
         SceneId::SphericalContinuum => include_str!("../shaders/spherical.wgsl"),
         SceneId::Hyperspace => include_str!("../shaders/hyperspace.wgsl"),
         SceneId::OneSidedUniverse => include_str!("../shaders/one_sided.wgsl"),
-        SceneId::ImpossibleCathedral => include_str!("../shaders/portals.wgsl"),
+        SceneId::Paradox => include_str!("../shaders/paradox.wgsl"),
         SceneId::ChaoticAttractor => include_str!("../shaders/attractor.wgsl"),
         SceneId::GyroidOcean => include_str!("../shaders/gyroid.wgsl"),
         SceneId::Quasicrystal => include_str!("../shaders/quasicrystal.wgsl"),
         SceneId::CurvatureWell => include_str!("../shaders/curvature_well.wgsl"),
+        SceneId::KaleidoscopicInfinity => include_str!("../shaders/kaleidoscope.wgsl"),
+        SceneId::CosmicOdyssey => include_str!("../shaders/cosmic.wgsl"),
     })
 }
 

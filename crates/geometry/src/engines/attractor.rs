@@ -308,8 +308,12 @@ impl Engine for Attractor {
 
     fn uniforms(&self, vs: &VisualState, _limits: &QualityLimits, u: &mut FrameUniforms) {
         let c = &vs.controls;
-        let eye =
-            orbit([0.0, 0.0, 0.0], 2.6 - 0.6 * c.travel.abs(), self.yaw + vs.view[0], 0.25 + 0.2 * (self.yaw * 0.5).sin() + vs.view[1]);
+        // A slow orbit that breathes in and out (parallax between the layers
+        // of filaments), its pitch drifting over and under the cloud.
+        let comfort = if vs.comfort { 0.6 } else { 1.0 };
+        let dist = 2.4 + 0.4 * (0.37 * self.yaw).sin() - 0.5 * c.travel.abs();
+        let pitch = 0.22 + comfort * 0.28 * (self.yaw * 0.5).sin() + vs.view[1];
+        let eye = orbit([0.0, 0.0, 0.0], dist, self.yaw + vs.view[0], pitch);
         let (eye, frame) = look_at(eye, [0.0, 0.0, 0.0], 0.15 * c.view_roll);
         set_camera(u, eye, &frame);
         // Brightness per segment falls with the particle count (additive

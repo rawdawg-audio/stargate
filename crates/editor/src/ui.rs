@@ -10,7 +10,7 @@
 use crate::port::EditorContext;
 use sg_core::analysis::{FeatureFrame, BAND_NAMES};
 use sg_core::modulation::{Curve, Dest, Polarity, Route, Source, MAX_ROUTES};
-use sg_core::params::{Kind, Mapping, ParamId, PALETTE_NAMES};
+use sg_core::params::{palette_name, Kind, Mapping, ParamId, ParamValues, PALETTE_COUNT, RESPONSE_PROFILE_NAMES};
 use sg_core::presets::FACTORY;
 use sg_core::scenes::{Fidelity, SceneControl, SceneId};
 use sg_core::sim::{Simulation, VisualState};
@@ -150,6 +150,71 @@ fn set_discrete(env: &UiEnv, id: ParamId, v: f64) {
     env.ctx.port.end(id);
 }
 
+/// One semantic edit made of several parameters (a selection that sets a
+/// classic value and clears its extension): a host gesture for each value
+/// that actually changes, in order.
+pub fn apply_edits(ctx: &crate::port::EditorContext, edits: &[(ParamId, f64)]) {
+    for (id, v) in edits {
+        if ctx.inst.params.get(*id) != *v {
+            ctx.port.begin(*id);
+            ctx.port.set(*id, *v);
+            ctx.port.end(*id);
+        }
+    }
+}
+
+/// The unified scene selection (ADR 0005): classic engines through `scene`
+/// with the extension cleared, newer ones through `scene_extension`; the
+/// variant restarts at 0.
+pub fn select_scene(ctx: &crate::port::EditorContext, scene: SceneId) {
+    let mut v = ctx.inst.params.snapshot();
+    let [a, b] = v.select_scene(scene);
+    apply_edits(ctx, &[a, b, (ParamId::Variant, 0.0)]);
+}
+
+/// The unified palette selection (classic 0…7, transfer maps 8…14).
+pub fn select_palette(ctx: &crate::port::EditorContext, effective: usize) {
+    let mut v = ctx.inst.params.snapshot();
+    let edits = v.select_palette(effective);
+    apply_edits(ctx, &edits);
+}
+
+/// linear → display sRGB byte.
+fn srgb8(x: f32) -> u8 {
+    let c = x.clamp(0.0, 1.0);
+    let e = if c <= 0.003_130_8 { 12.92 * c } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 };
+    (e * 255.0 + 0.5) as u8
+}
+
+/// A gradient strip of the real palette table (what the shader samples).
+fn gradient_strip(ui: &mut egui::Ui, effective: usize, size: egui::Vec2) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::hover());
+    if let Some((table, _)) = sg_geometry::palette::lut(effective as u32) {
+        let n = 48;
+        let w = rect.width() / n as f32;
+        for k in 0..n {
+            let c = table[(k * 255) / (n - 1)];
+            let r = egui::Rect::from_min_size(egui::pos2(rect.left() + k as f32 * w, rect.top()), egui::vec2(w + 0.5, rect.height()));
+            ui.painter().rect_filled(r, 0.0, egui::Color32::from_rgb(srgb8(c[0]), srgb8(c[1]), srgb8(c[2])));
+        }
+    }
+    resp
+}
+
+fn enum_combo(ui: &mut egui::Ui, env: &UiEnv, id: ParamId, label: &str, names: &[&str], tip: &str) {
+    let cur = env.ctx.inst.params.get(id).round().clamp(0.0, (names.len() - 1) as f64) as usize;
+    ui.horizontal(|ui| {
+        ui.label(label).on_hover_text(tip);
+        egui::ComboBox::from_id_salt(id.desc().key).width(150.0).selected_text(names[cur]).show_ui(ui, |ui| {
+            for (i, n) in names.iter().enumerate() {
+                if ui.selectable_label(i == cur, *n).clicked() && i != cur {
+                    set_discrete(env, id, i as f64);
+                }
+            }
+        });
+    });
+}
+
 fn toggle_param(ui: &mut egui::Ui, env: &UiEnv, id: ParamId, label: &str, tip: &str) {
     let mut on = env.ctx.inst.params.get(id) >= 0.5;
     if ui.checkbox(&mut on, label).on_hover_text(tip).changed() {
@@ -264,10 +329,14 @@ fn toolbar(ui: &mut egui::Ui, state: &mut UiState, env: &UiEnv, actions: &mut Ve
     ui.horizontal(|ui| {
         let scene = params.scene();
         egui::ComboBox::from_id_salt("scene").width(190.0).selected_text(scene.name()).show_ui(ui, |ui| {
+            ui.label(egui::RichText::new("Classic").small().weak());
             for s in SceneId::ALL {
+                if s.is_extension() && !SceneId::ALL[s.index() - 1].is_extension() {
+                    ui.separator();
+                    ui.label(egui::RichText::new("New in 0.2").small().weak());
+                }
                 if ui.selectable_label(s == scene, s.name()).on_hover_text(s.info().truth).clicked() && s != scene {
-                    set_discrete(env, ParamId::Scene, s.index() as f64);
-                    set_discrete(env, ParamId::Variant, 0.0);
+                    select_scene(env.ctx, s);
                 }
             }
         });
@@ -440,23 +509,22 @@ fn side_panel(ui: &mut egui::Ui, state: &mut UiState, env: &UiEnv) {
         ui.label(egui::RichText::new(format!("{} · {}", scene.info().class, fidelity_label(scene.info().fidelity))).small().weak());
         ui.label(egui::RichText::new(scene.info().truth).small());
         ui.separator();
+        enum_combo(ui, env, ParamId::ResponseProfile, "Response", &RESPONSE_PROFILE_NAMES, ParamId::ResponseProfile.desc().tooltip);
+        let legacy = params.response_profile() == sg_core::params::ResponseProfile::Legacy;
+        let react_tip = if legacy {
+            ParamId::Responsiveness.desc().tooltip.to_string()
+        } else {
+            "Time scale of the response style: 2.5 s = as designed, shorter is faster (×0.25 … ×4)".to_string()
+        };
+        param_slider(ui, env, ParamId::Responsiveness, "Reactivity", true, &react_tip);
+        param_slider(ui, env, ParamId::AudioAmount, "Audio amount", true, ParamId::AudioAmount.desc().tooltip);
         param_slider(ui, env, ParamId::Sensitivity, "Sensitivity", true, ParamId::Sensitivity.desc().tooltip);
-        param_slider(ui, env, ParamId::Responsiveness, "Reactivity", true, ParamId::Responsiveness.desc().tooltip);
         param_slider(ui, env, ParamId::Motion, "Motion", true, ParamId::Motion.desc().tooltip);
         param_slider(ui, env, ParamId::Travel, "Travel", true, ParamId::Travel.desc().tooltip);
         let detail_tip = scene.control_meaning(SceneControl::Detail).unwrap_or("Scene detail");
         param_slider(ui, env, ParamId::Detail, "Complexity", true, detail_tip);
-        let pal = params.get(ParamId::Palette).round() as usize;
-        ui.horizontal(|ui| {
-            ui.label("Palette");
-            egui::ComboBox::from_id_salt("palette").width(180.0).selected_text(PALETTE_NAMES[pal.min(7)]).show_ui(ui, |ui| {
-                for (i, n) in PALETTE_NAMES.iter().enumerate() {
-                    if ui.selectable_label(i == pal, *n).clicked() {
-                        set_discrete(env, ParamId::Palette, i as f64);
-                    }
-                }
-            });
-        });
+        ui.separator();
+        palette_ui(ui, env, &params);
         param_slider(ui, env, ParamId::Exposure, "Exposure", true, ParamId::Exposure.desc().tooltip);
         ui.separator();
         egui::CollapsingHeader::new("Scene").default_open(false).show(ui, |ui| scene_controls(ui, env));
@@ -465,7 +533,6 @@ fn side_panel(ui: &mut egui::Ui, state: &mut UiState, env: &UiEnv) {
             param_slider(ui, env, ParamId::Zoom, "Zoom", true, ParamId::Zoom.desc().tooltip);
             param_slider(ui, env, ParamId::Bloom, "Bloom", true, ParamId::Bloom.desc().tooltip);
             param_slider(ui, env, ParamId::Feedback, "Feedback", true, ParamId::Feedback.desc().tooltip);
-            param_slider(ui, env, ParamId::AudioAmount, "Audio amount", true, ParamId::AudioAmount.desc().tooltip);
             param_slider(ui, env, ParamId::StereoInfluence, "Stereo", true, ParamId::StereoInfluence.desc().tooltip);
             param_slider(ui, env, ParamId::Seed, "Seed", true, ParamId::Seed.desc().tooltip);
             toggle_param(ui, env, ParamId::PauseVisual, "Pause visuals", ParamId::PauseVisual.desc().tooltip);
@@ -474,6 +541,59 @@ fn side_panel(ui: &mut egui::Ui, state: &mut UiState, env: &UiEnv) {
         egui::CollapsingHeader::new("Rendering").default_open(false).show(ui, |ui| prefs_ui(ui, env));
         egui::CollapsingHeader::new("Preset library").default_open(false).show(ui, |ui| library_ui(ui, state, env));
     });
+}
+
+/// Palette (one selector for the classic palettes and the transfer maps,
+/// each shown as its real gradient) and the colour controls.
+fn palette_ui(ui: &mut egui::Ui, env: &UiEnv, params: &ParamValues) {
+    let pal = params.palette();
+    ui.horizontal(|ui| {
+        ui.label("Palette");
+        egui::ComboBox::from_id_salt("palette").width(180.0).selected_text(palette_name(pal)).show_ui(ui, |ui| {
+            ui.label(egui::RichText::new("Classic").small().weak());
+            for i in 0..PALETTE_COUNT {
+                if i == sg_geometry::palette::FIRST_MAP as usize {
+                    ui.separator();
+                    ui.label(egui::RichText::new("Full-spectrum maps").small().weak());
+                }
+                ui.horizontal(|ui| {
+                    gradient_strip(ui, i, egui::vec2(56.0, 12.0));
+                    if ui.selectable_label(i == pal, palette_name(i)).clicked() && i != pal {
+                        select_palette(env.ctx, i);
+                    }
+                });
+            }
+        });
+    });
+    let w = ui.available_width().min(260.0);
+    gradient_strip(ui, pal, egui::vec2(w, 10.0)).on_hover_text("The selected palette as the scene samples it");
+    let scene = env.vs.scene;
+    let geo = scene.color_geometry_meaning();
+    let mapping_tip = format!(
+        "{} — in {}: Geometry = {geo}; Depth = distance from the eye; Flow = the native colours travelling with motion and sound; Spectrum = pitch classes and peaks colour separate regions",
+        ParamId::ColorMapping.desc().tooltip,
+        scene.name()
+    );
+    enum_combo(ui, env, ParamId::ColorMapping, "Mapping", &sg_core::params::COLOR_MAPPING_NAMES, &mapping_tip);
+    param_slider(ui, env, ParamId::ColorCycle, "Color motion", true, ParamId::ColorCycle.desc().tooltip);
+    param_slider(ui, env, ParamId::Saturation, "Saturation", true, ParamId::Saturation.desc().tooltip);
+    param_slider(ui, env, ParamId::SpectralColor, "Spectral color", true, ParamId::SpectralColor.desc().tooltip);
+    toggle_param(ui, env, ParamId::ReversePalette, "Reverse palette", ParamId::ReversePalette.desc().tooltip);
+    // The direct pitch-class binding, live (real analysis × master).
+    let d = &env.vs.direct;
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(w, 14.0), egui::Sense::hover());
+    let bw = rect.width() / 12.0;
+    let table = sg_geometry::palette::lut(pal as u32).map(|(t, _)| t);
+    for k in 0..12 {
+        let h = (d.chroma[k] * 3.0).clamp(0.0, 1.0) as f32 * rect.height();
+        let c = table.map(|t| t[(k * 255) / 11]).unwrap_or([0.6, 0.6, 0.6, 1.0]);
+        let r = egui::Rect::from_min_max(
+            egui::pos2(rect.left() + k as f32 * bw + 1.0, rect.bottom() - h.max(1.0)),
+            egui::pos2(rect.left() + (k + 1) as f32 * bw - 1.0, rect.bottom()),
+        );
+        ui.painter().rect_filled(r, 0.0, egui::Color32::from_rgb(srgb8(c[0]), srgb8(c[1]), srgb8(c[2])));
+    }
+    ui.label(egui::RichText::new("Pitch classes C … B (live)").small().weak());
 }
 
 fn meter(ui: &mut egui::Ui, label: &str, v: f32, text: String) {
@@ -618,6 +738,43 @@ mod tests {
         // Applying it again changes nothing and sends no gesture.
         apply_preset_values(&ctx, &values, (p.routes)());
         assert!(port.take().is_empty());
+    }
+
+    #[test]
+    fn one_selector_sets_or_clears_the_extension_with_one_gesture_per_change() {
+        let (ctx, port) = context();
+        ctx.inst.params.set(ParamId::Scene, 5.0);
+        select_scene(&ctx, SceneId::CosmicOdyssey);
+        assert_eq!(ctx.inst.params.snapshot().scene(), SceneId::CosmicOdyssey);
+        assert_eq!(ctx.inst.params.get(ParamId::Scene), 5.0, "the classic value stays dormant");
+        let g = port.take();
+        assert_eq!(
+            g,
+            vec![
+                Gesture::Begin(ParamId::SceneExtension),
+                Gesture::Set(ParamId::SceneExtension, 2.0),
+                Gesture::End(ParamId::SceneExtension)
+            ]
+        );
+        select_scene(&ctx, SceneId::GyroidOcean);
+        let g = port.take();
+        assert_eq!(
+            g,
+            vec![
+                Gesture::Begin(ParamId::Scene),
+                Gesture::Set(ParamId::Scene, 10.0),
+                Gesture::End(ParamId::Scene),
+                Gesture::Begin(ParamId::SceneExtension),
+                Gesture::Set(ParamId::SceneExtension, 0.0),
+                Gesture::End(ParamId::SceneExtension),
+            ]
+        );
+        assert_eq!(ctx.inst.params.snapshot().scene(), SceneId::GyroidOcean);
+        select_palette(&ctx, 13);
+        assert_eq!(ctx.inst.params.snapshot().palette(), 13);
+        port.take();
+        select_palette(&ctx, 2);
+        assert_eq!((ctx.inst.params.get(ParamId::Palette), ctx.inst.params.get(ParamId::PaletteExtension)), (2.0, 0.0));
     }
 
     #[test]

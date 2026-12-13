@@ -118,7 +118,8 @@ fn poincare(frag: vec4<f32>) -> vec3<f32> {
     let mir = min(asinh(abs(lor(fo.x, F.extra[0].xyz))), asinh(abs(lor(fo.x, F.extra[1].xyz))));
     let faint = exp(-mir * 60.0);
     let par = abs(fo.parity - F.cam_pos.w);
-    var col = mix(palette(0.18), palette(0.32), par) * (0.4 + 0.8 * u_band(1));
+    // Geometry: radius in the disk with the parity; depth: hyperbolic radius.
+    var col = mix(color_at(0.18, 0.5 * par + 0.5 * sqrt(r2), 2.0 * atanh(min(sqrt(r2), 0.999))), palette(0.32), par) * (0.4 + 0.8 * u_band(1));
     col = col + palette(0.85) * line * (0.6 + 1.5 * u_rms()) + palette(0.6) * faint * 0.25;
     // Camera marker at the disk centre.
     col = col + palette(1.0) * exp(-r2 * 900.0) * 2.0;
@@ -182,7 +183,8 @@ fn fs_main(in: VsFull) -> FsOut {
             // lit rim along the arch opening.
             let t = clamp(h / F.extra[3].w, 0.0, 1.0);
             let shade = 0.25 + 0.75 * clamp(0.5 + 0.5 * dir.x + 0.3 * t, 0.0, 1.0);
-            col = mix(palette(0.16 + 0.1 * par), palette(0.55), t) * shade * (0.5 + 0.8 * u_band(2));
+            // Geometry: arch height crossed with the tile parity; depth: geodesic distance.
+            col = mix(color_at(0.16 + 0.1 * par, 0.5 * par + 0.5 * t, s), palette(0.55), t) * shade * (0.5 + 0.8 * u_band(2));
             col = col + palette(0.95) * pow(t, 10.0) * (0.15 + 1.0 * u_band(5));
         } else {
             // Floor: dark cells that alternate with parity; the seams along
