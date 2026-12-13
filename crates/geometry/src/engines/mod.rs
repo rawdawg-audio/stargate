@@ -16,13 +16,13 @@ use sg_core::state::Quality;
 pub mod attractor;
 pub mod bulb;
 pub mod cathedral;
-pub mod cathedral_portals;
 pub mod curvature_well;
 pub mod gyroid;
 pub mod hyperbolic;
 pub mod hyperspace;
 pub mod julia;
 pub mod one_sided;
+pub mod paradox;
 pub mod quasicrystal;
 pub mod slit_gate;
 pub mod spherical;
@@ -160,7 +160,7 @@ pub fn create(scene: SceneId, variant: usize, seed: u32) -> Option<Box<dyn Engin
         SceneId::SphericalContinuum => Box::new(spherical::Spherical::new(variant, seed)),
         SceneId::Hyperspace => Box::new(hyperspace::Hyperspace::new(variant, seed)),
         SceneId::OneSidedUniverse => Box::new(one_sided::OneSided::new(variant, seed)),
-        SceneId::ImpossibleCathedral => Box::new(cathedral_portals::ImpossibleCathedral::new(variant, seed)),
+        SceneId::Paradox => Box::new(paradox::Paradox::new(variant, seed)),
         SceneId::ChaoticAttractor => Box::new(attractor::Attractor::new(variant, seed)),
         SceneId::GyroidOcean => Box::new(gyroid::GyroidOcean::new(variant, seed)),
         SceneId::Quasicrystal => Box::new(quasicrystal::Quasicrystal::new(variant, seed)),

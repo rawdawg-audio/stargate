@@ -156,7 +156,7 @@ fn r_klein() -> Vec<Route> {
 }
 fn r_stairway() -> Vec<Route> {
     // Revised in 0.2: the endless climb surges with each new chord; the
-    // stained glass and the colonnade pulse answer the dynamics.
+    // structures' edges pulse with the dynamics; bass reshapes the rise.
     vec![
         Route::new(Source::Evolution, Dest::Travel, 0.35, 3.0),
         Route::new(Source::MusicalChange, Dest::Travel, 0.4, 0.05).curve(Curve::Linear),
@@ -181,17 +181,33 @@ fn r_crystal() -> Vec<Route> {
         Route::new(Source::Evolution, Dest::Travel, 0.2, 3.0),
     ]
 }
-fn r_fifth() -> Vec<Route> {
-    vec![
+/// Paradox routes (owner brief): bass sets the scale and pushes the
+/// travel; chord changes surge the walk (and, in the engine, turn the
+/// floating clusters and re-light the systems by pitch class); transients
+/// send ripples and pulses along the structures; the spectrum moves the
+/// colour; the drone's slow evolution drifts the travel.
+fn r_paradox(detail: bool) -> Vec<Route> {
+    let mut r = vec![
+        Route::new(Source::Bass, Dest::Scale, 0.25, 0.3),
         Route::new(Source::MusicalChange, Dest::Travel, 0.5, 0.05).curve(Curve::Linear),
         Route::new(Source::Dynamics, Dest::Pulse, 0.9, 0.05).curve(Curve::Linear),
-        Route::new(Source::HighAttack, Dest::Ripple, 0.35, 0.05).curve(Curve::Linear),
-        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.6, 0.1),
-        Route::new(Source::Register, Dest::ColorSpread, 0.4, 0.3).bipolar(),
-        Route::new(Source::Bass, Dest::Exposure, 0.12, 0.2),
-        Route::new(Source::LowMid, Dest::Density, 0.3, 0.4),
+        Route::new(Source::HighAttack, Dest::Ripple, 0.45, 0.05).curve(Curve::Linear),
+        Route::new(Source::SpectralChange, Dest::ColorPhase, 0.5, 0.1),
+        Route::new(Source::Register, Dest::ColorSpread, 0.35, 0.3).bipolar(),
         Route::new(Source::Evolution, Dest::Travel, 0.2, 3.0),
-    ]
+        Route::new(Source::Rms, Dest::Exposure, 0.12, 0.3),
+    ];
+    if detail {
+        // Spectral complexity sets the recursion's depth / flights' steps.
+        r.push(Route::new(Source::ChromaSpread, Dest::Detail, 0.35, 0.6));
+    }
+    r
+}
+fn r_paradox_detail() -> Vec<Route> {
+    r_paradox(true)
+}
+fn r_paradox_flat() -> Vec<Route> {
+    r_paradox(false)
 }
 fn r_attractor() -> Vec<Route> {
     vec![
@@ -276,7 +292,7 @@ fn r_consciousness() -> Vec<Route> {
 /// The factory presets, in display order: the sixteen of release 0.2.0
 /// (names kept; values revised where noted in the character) followed by
 /// the 0.2 additions.
-pub static FACTORY: [FactoryPreset; 19] = [
+pub static FACTORY: [FactoryPreset; 23] = [
     FactoryPreset {
         name: "Beyond the Infinite",
         scene: S::SlitGate,
@@ -360,9 +376,9 @@ pub static FACTORY: [FactoryPreset; 19] = [
     },
     FactoryPreset {
         name: "Stairway to Nowhere",
-        scene: S::ImpossibleCathedral,
+        scene: S::Paradox,
         variant: 0,
-        character: "Endless portal climb in dark stone; stained glass takes the chords' colours, each change surges the climb (revised 0.2)",
+        character: "The Penrose staircase circuit in warm Inferno tones; each chord change surges the climb (revised 0.2)",
         set: &[
             (P::PaletteExtension, 4.0),
             (P::ResponseProfile, 2.0),
@@ -453,25 +469,6 @@ pub static FACTORY: [FactoryPreset; 19] = [
         routes: r_consciousness,
     },
     FactoryPreset {
-        name: "Cathedral of the Fifth Dimension",
-        scene: S::ImpossibleCathedral,
-        variant: 2,
-        character: "Monumental halls rolled a quarter turn at every doorway; full-spectrum glass, pulses along the colonnades, chord changes surge the walk (Balanced)",
-        set: &[
-            (P::ResponseProfile, 2.0),
-            (P::PaletteExtension, 1.0),
-            (P::SpectralColor, 70.0),
-            (P::ColorCycle, 0.03),
-            (P::Travel, 0.45),
-            (P::Motion, 0.5),
-            (P::Symmetry, 40.0),
-            (P::Density, 30.0),
-            (P::Bloom, 35.0),
-            (P::Exposure, -0.1),
-        ],
-        routes: r_fifth,
-    },
-    FactoryPreset {
         name: "Crystalline Apocalypse",
         scene: S::Quasicrystal,
         variant: 0,
@@ -490,6 +487,91 @@ pub static FACTORY: [FactoryPreset; 19] = [
             (P::Exposure, -0.2),
         ],
         routes: r_crystal,
+    },
+    FactoryPreset {
+        name: "Eternal Ascent",
+        scene: S::Paradox,
+        variant: 0,
+        character: "A Penrose staircase circuit in the void, climbing forever; the camera pulls back to show the loop that cannot close (Balanced)",
+        set: &[
+            (P::ResponseProfile, 2.0),
+            (P::PaletteExtension, 1.0),
+            (P::SpectralColor, 60.0),
+            (P::Travel, 0.4),
+            (P::Motion, 0.5),
+            (P::Deformation, 60.0),
+            (P::Detail, 60.0),
+            (P::Density, 35.0),
+            (P::Bloom, 35.0),
+        ],
+        routes: r_paradox_detail,
+    },
+    FactoryPreset {
+        name: "Gravity Has No Authority",
+        scene: S::Paradox,
+        variant: 2,
+        character: "An open frame whose every doorway rolls gravity a quarter turn; floating structures with their own up-axes turn when the chords change (Balanced)",
+        set: &[
+            (P::ResponseProfile, 2.0),
+            (P::PaletteExtension, 5.0),
+            (P::SpectralColor, 70.0),
+            (P::Travel, 0.45),
+            (P::Motion, 0.6),
+            (P::Symmetry, 45.0),
+            (P::Density, 30.0),
+            (P::Bloom, 35.0),
+        ],
+        routes: r_paradox_flat,
+    },
+    FactoryPreset {
+        name: "The Architecture of Madness",
+        scene: S::Paradox,
+        variant: 1,
+        character: "Walkways closed by a half turn, a tribar that only closes from one place, structures pointing every way; fast and full-spectrum (Performance)",
+        set: &[
+            (P::ResponseProfile, 3.0),
+            (P::PaletteExtension, 7.0),
+            (P::SpectralColor, 60.0),
+            (P::ColorCycle, 0.05),
+            (P::Travel, 0.55),
+            (P::Motion, 0.8),
+            (P::Density, 25.0),
+            (P::Bloom, 40.0),
+        ],
+        routes: r_paradox_flat,
+    },
+    FactoryPreset {
+        name: "The Recursive Universe",
+        scene: S::Paradox,
+        variant: 3,
+        character: "A spiral through a megastructure that contains smaller copies of itself, level after level, re-expressed without end (Balanced)",
+        set: &[
+            (P::ResponseProfile, 2.0),
+            (P::PaletteExtension, 6.0),
+            (P::SpectralColor, 55.0),
+            (P::Travel, 0.45),
+            (P::Motion, 0.5),
+            (P::Detail, 70.0),
+            (P::Density, 20.0),
+            (P::Bloom, 35.0),
+        ],
+        routes: r_paradox_detail,
+    },
+    FactoryPreset {
+        name: "Beyond Spatial Intuition",
+        scene: S::Paradox,
+        variant: 1,
+        character: "The half-turn walkways at drone pace: long pull-backs where the tribar lines up and the structures slowly turn (Drone)",
+        set: &[
+            (P::ResponseProfile, 1.0),
+            (P::PaletteExtension, 2.0),
+            (P::SpectralColor, 45.0),
+            (P::Travel, 0.25),
+            (P::Motion, 0.3),
+            (P::Density, 40.0),
+            (P::Bloom, 30.0),
+        ],
+        routes: r_paradox_flat,
     },
 ];
 

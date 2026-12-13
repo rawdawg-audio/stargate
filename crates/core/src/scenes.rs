@@ -28,7 +28,7 @@ pub enum SceneId {
     SphericalContinuum = 5,
     Hyperspace = 6,
     OneSidedUniverse = 7,
-    ImpossibleCathedral = 8,
+    Paradox = 8,
     ChaoticAttractor = 9,
     GyroidOcean = 10,
     Quasicrystal = 11,
@@ -108,7 +108,7 @@ impl SceneId {
         SceneId::SphericalContinuum,
         SceneId::Hyperspace,
         SceneId::OneSidedUniverse,
-        SceneId::ImpossibleCathedral,
+        SceneId::Paradox,
         SceneId::ChaoticAttractor,
         SceneId::GyroidOcean,
         SceneId::Quasicrystal,
@@ -159,9 +159,10 @@ impl SceneId {
             // The Poincaré overview shows the hyperbolic plane only: no
             // height axis to scale.
             (SceneId::HyperbolicLabyrinth, SceneControl::Scale) => base && variant != 3,
-            // Only the ascending loop has stairs and a rise; two right
-            // turns is flat.
-            (SceneId::ImpossibleCathedral, SceneControl::Deformation | SceneControl::Detail) => base && variant == 0,
+            // Only Eternal Ascent has flights with a rise; the recursion's
+            // detail is its depth; the others are flat walkways.
+            (SceneId::Paradox, SceneControl::Deformation) => base && variant == 0,
+            (SceneId::Paradox, SceneControl::Detail) => base && (variant == 0 || variant == 3),
             // The helicoid is a zero set with no level family to offset.
             (SceneId::GyroidOcean, SceneControl::Symmetry) => base && variant != 3,
             // Only the binary lens has a separation.
@@ -187,7 +188,7 @@ impl SceneId {
             SceneId::SphericalContinuum => "position along each fibre",
             SceneId::Hyperspace => "the fourth coordinate",
             SceneId::OneSidedUniverse => "position across the strip",
-            SceneId::ImpossibleCathedral => "the floor level around the loop",
+            SceneId::Paradox => "the structural system (each flight, face, cluster or recursion level)",
             SceneId::ChaoticAttractor => "each particle's identity",
             SceneId::GyroidOcean => "position along the cells",
             SceneId::Quasicrystal => "tile kind and orientation",
@@ -216,7 +217,7 @@ impl SceneId {
     pub fn has_pulse(self) -> bool {
         matches!(
             self,
-            SceneId::ImpossibleCathedral
+            SceneId::Paradox
                 | SceneId::IfsCathedral
                 | SceneId::GyroidOcean
                 | SceneId::Quasicrystal
@@ -375,20 +376,20 @@ pub static SCENES: [SceneInfo; SCENE_COUNT] = [
         ],
     },
     SceneInfo {
-        id: SceneId::ImpossibleCathedral,
-        name: "Impossible Cathedral",
-        class: "non-physical architecture",
+        id: SceneId::Paradox,
+        name: "Paradox",
+        class: "impossible architecture",
         fidelity: Fidelity::NonPhysical,
-        truth: "A bounded portal graph: rays cross at most 6 portals, each a rigid transform; the closed loop composes to a non-identity isometry (a rise, or a half turn). Not an embedding of impossible stairs.",
-        variants: &["Ascending loop", "Two right turns", "Monumental cross halls"],
+        truth: "Abstract structures in a void, glued by a bounded portal graph (rays cross at most 6 doorways, each a rigid transform; every closed walk composes to a non-identity isometry: a rise, a half turn, a quarter roll of gravity) or folded by a similarity (scale 0.45, twisted) under which the recursive levels are self-similar. Not an embedding of impossible stairs.",
+        variants: &["Eternal Ascent", "Spatial Contradiction", "Gravity Paradox", "Recursive Megastructure"],
         controls: [
-            Some("Room size"),
-            Some("Steps per flight (ascending loop)"),
+            Some("Size of the space (the walker shrinks as it grows)"),
+            Some("Steps per flight (Eternal Ascent) / recursion depth (Recursive Megastructure)"),
             NA,
-            Some("Column rhythm"),
-            Some("Rise per loop (the contradiction)"),
+            Some("Spacing of pylons, platforms and flights"),
+            Some("Rise per circuit (Eternal Ascent: the contradiction)"),
             NA,
-            Some("Fog density"),
+            Some("Atmospheric depth"),
         ],
     },
     SceneInfo {

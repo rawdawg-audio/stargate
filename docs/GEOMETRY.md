@@ -92,17 +92,63 @@ seam identifies points and reverses the normal, the ripple is odd, markers chang
 position (`sg07_topology`); in the rasterized image every neighbouring pixel pair across the seam changes face and no
 pair elsewhere does (`sg07_probes`).
 
-## 8 Impossible Cathedral — non-physical
+## 8 Paradox — non-physical (formerly Impossible Cathedral)
 
-A bounded portal graph in one Euclidean chart: doorways are rectangles with a rigid transform `x' = Rx + t`, `d' = Rd`;
-rays cross at most 6 of them (a constant shared with the kernel and checked). The closed walk composes to a
-**non-identity** isometry, a holonomy no Euclidean building has: the *ascending loop* (four flights around a courtyard)
-descends by the rise H when you pass the doorway, so you climb forever; *two right turns* closes a U of corridors with a
-half turn. The stairs are an exact union of step boxes (a distance, not a height field). Doorway alcoves reach past the
-wall face so the doorway plane is always in free space. Tests: transforms are rigid and undone by their reverse, the loop
-composes to the designed holonomy, the camera path is continuous up to the holonomy, the traversal cap
-(`sg07_topology`); a camera walk through the doorway changes depth, hits and colour no more than an ordinary step while
-the camera jumps by the holonomy (`sg07_probes`).
+Engine 8 was renamed and rebuilt at the owner's request (2026-12-12): abstract impossible architecture floating in a void.
+No Gothic forms and no interiors: floating flights, walkways, frames, platforms and pylons, with iridescent surfaces and
+emissive edges. Engine ID 8 and the released variant indices keep their mathematics; the release name "Impossible
+Cathedral" still parses to 8.
+
+**Spatial identifications.** One Euclidean chart. Doorways are rectangles with a rigid transform `x' = Rx + t`,
+`d' = Rd`; rays cross at most 6 of them (a constant shared with the kernel and checked); doorway alcoves keep each portal
+plane in free space. Every closed walk composes to a **non-identity** isometry:
+
+| Index | Variant | Identification | Holonomy of one circuit |
+|---|---|---|---|
+| 0 | Eternal Ascent | four floating flights around a void (a Penrose staircase circuit); the top landing's doorway is glued to the first step | vertical translation by −H: the circuit rises forever |
+| 1 | Spatial Contradiction | three walkways with two right turns, closed by a doorway | half turn about the vertical: two right turns close the loop |
+| 2 | Gravity Paradox | an open frame of square section; each face carries its own walkway and structures; the end doorway (a square on the axis, mapped onto itself by the roll) is glued to the start | quarter roll about the axis: each lap turns gravity onto the next face; four laps close |
+| 3 | Recursive Megastructure | no doorway: the levels Sᵏ(U), k = −1…4, of a D6-symmetric unit U under the similarity S (scale 0.45, twist 0.55 rad about a tilted axis through the origin) | the similarity S itself: scale and orientation change |
+
+Scale-changing identification is a **similarity**, not a rigid transform: `Similarity` (scale, rotation, translation)
+has its own inverse, composition and validity check, and `Rigid` stays reserved for the doorways.
+
+**Recursion without precision loss.** The camera follows `S^λ(c₀)` (a spiral through the levels) and, at λ = 1, is
+re-expressed by `S⁻¹`. The scene is self-similar, so the picture continues. Each level's thickness is weighted by its
+level relative to the camera (`k − λ`): the tiny levels and the huge ones thin out continuously, and the
+re-expression changes nothing on screen. Coordinates stay within one level of the base point however long the camera
+travels. The unit's distance is exact after folding the azimuth into one 30° wedge (D6 symmetry): one platform, one
+spine and one arched flight per level.
+
+**Perspective paradox.** Variant 1 holds a tribar: three square beams A→B (+x), B→C (+y), C→D (+z) with
+D = A + L(1, 1, 1). Seen along (1, 1, 1) D hides behind A and the open path reads as a closed triangle. The camera's
+pull-back peak lies on that line, and the alignment forms and breaks as it moves. These are real 3D beams; nothing is
+drawn in screen space.
+
+**Contradictory gravity.** Up-vectors: in variant 2 the walker's up is carried through every doorway with the pose,
+and by every ray (lighting agrees across the roll seam). In variant 3 the up is the transported `S^λ` of the unit's
+axis. Six floating clusters (variants 0–2) each have their own up-axis. They turn by quarter turns about it, between
+compatible configurations, when a musical change arrives (and drift with the drone's evolution). Each stays inside a
+bounding sphere that every camera path clears.
+
+**Camera.** It walks the circuits and pulls back in the middle of every side (never at a doorway) to show them from
+outside: out and up, looking back at the circuit (variant 0) or along the tribar's line (variant 1). In variant 2 it
+glides to the frame's axis, where all four gravities are visible at once. In variant 3 it spirals through the levels.
+
+**Tests.**
+- `sg07_topology`: transforms rigid and undone by their reverse, the designed holonomies, the camera path continuous up
+  to them, the traversal cap.
+- `co05_paradox`:
+  - the roll portal (rigid, order four, pose carried exactly through the door);
+  - the similarity (scale ≠ 1, not rigid, a continuous power `S^a ∘ S^b = S^(a+b)`);
+  - the recursive camera (continuous through its re-expression, bounded coordinates, clearance ≥ 1.29 of its own scale
+    at every level and depth);
+  - every eye's clearance: the frame ≥ 0.70, its pull-back to the axis, the clusters and the tribar on every circuit;
+  - the tribar lines up only at the pull-back peak.
+- `co05_paradox_gpu`: the kernel against the CPU twins (`hall_distance`, `rec_distance`): 100 % hit and crossing
+  agreement on all four laps and at twelve recursion levels.
+- `sg07_probes`: walking through every doorway, and through the recursion's re-expression, changes the picture no more
+  than an ordinary step while the camera's coordinates jump by the holonomy (or by 1/0.45).
 
 ## 9 Chaotic Attractor — exact
 

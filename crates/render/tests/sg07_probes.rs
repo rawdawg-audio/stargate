@@ -115,7 +115,7 @@ fn walking_through_the_doorway_is_seamless_while_the_camera_jumps_by_the_holonom
     let (w, h) = (96u32, 54u32);
     for variant in 0..3 {
         let mut p = ParamValues::default();
-        p.select_scene(SceneId::ImpossibleCathedral);
+        p.select_scene(SceneId::Paradox);
         p.set(ParamId::Variant, variant as f64);
         // Walk slowly forwards: the seeded start lies a little before the doorway.
         p.set(ParamId::Travel, 0.3);
@@ -198,6 +198,54 @@ fn walking_through_the_doorway_is_seamless_while_the_camera_jumps_by_the_holonom
         assert!(at.hit_agreement >= walk_hit - 0.005, "variant {variant}: hits appear or vanish at the doorway");
         assert!(at.colour <= 1.5 * walk_colour + 1e-3, "variant {variant}: visible seam at the doorway");
     }
+}
+
+/// Paradox, Recursive Megastructure: when the camera's level reaches 1 it
+/// is re-expressed by the similarity's inverse — its coordinates jump by a
+/// factor 1/REC_S — and, the scene being self-similar, the picture changes
+/// no more than on an ordinary step.
+#[test]
+fn the_recursive_re_expression_is_seamless_while_the_coordinates_rescale() {
+    let Some(g) = common::gpu() else { return };
+    let mut r = Renderer::new(g).unwrap();
+    let (w, h) = (96u32, 54u32);
+    let mut p = ParamValues::default();
+    p.select_scene(SceneId::Paradox);
+    p.set(ParamId::Variant, 3.0);
+    p.set(ParamId::Travel, 0.6);
+    let prefs = Prefs { comfort: false, ..Prefs::default() };
+    let mut sim = Simulation::with_params(&p);
+    let mut prev: Option<([f32; 4], Vec<f32>)> = None;
+    let mut steps: Vec<f32> = Vec::new();
+    let mut at = None;
+    for _ in 0..900 {
+        let vs = sim.step(&StepInput { params: &p, routes: &[], prefs: &prefs, features: None, dt: 1.0 / 30.0, view: [0.0, 0.0] });
+        r.render(&vs, &limits(), w, h).unwrap();
+        let (_, _, colour) = r.read_hdr().unwrap();
+        let cam = r.last_uniforms().cam_pos;
+        if let Some((pcam, pcol)) = &prev {
+            let n = colour.len() / 4;
+            let change =
+                colour.chunks(4).zip(pcol.chunks(4)).map(|(a, b)| (0..3).map(|k| (a[k] - b[k]).abs()).sum::<f32>()).sum::<f32>() / n as f32;
+            let ratio = (cam[0] * cam[0] + cam[1] * cam[1] + cam[2] * cam[2]).sqrt()
+                / (pcam[0] * pcam[0] + pcam[1] * pcam[1] + pcam[2] * pcam[2]).sqrt();
+            if ratio > 1.5 {
+                at = Some((ratio, change));
+                break;
+            }
+            steps.push(change);
+        }
+        prev = Some((cam, colour));
+    }
+    let (ratio, change) = at.expect("the camera never reached the next level");
+    let near = &steps[steps.len().saturating_sub(12)..];
+    let ordinary = near.iter().cloned().fold(0.0f32, f32::max);
+    println!(
+        "recursion: coordinates ×{ratio:.3} (1/REC_S = {:.3}); colour change {change:.4} (the 12 steps before: ≤ {ordinary:.4})",
+        1.0 / sg_geometry::portals::REC_S
+    );
+    assert!((ratio as f64 - 1.0 / sg_geometry::portals::REC_S).abs() < 0.05, "the jump is not the similarity");
+    assert!(change <= 1.5 * ordinary + 1e-3, "visible seam at the re-expression");
 }
 
 /// How much the picture changed between two consecutive frames.

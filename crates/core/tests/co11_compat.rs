@@ -45,12 +45,18 @@ fn the_24_released_descriptors_and_their_normalized_mappings_are_unchanged() {
             assert_eq!(d.to_plain(n), plain, "{} step n = {n}", d.key);
             assert_eq!(d.to_normalized(plain), n, "{} plain {plain}", d.key);
         }
-        // Value text of every step (scene and palette names included).
+        // Value text of every step (scene and palette names included). One
+        // documented exception: engine 8's display name changed from
+        // "Impossible Cathedral" to "Paradox" at the owner's request
+        // (2026-12-12); its value, range and normalized mapping are frozen
+        // above, and the release text still parses to it.
         if d.is_stepped() {
             for (s, t) in row["texts"].as_array().unwrap().iter().enumerate() {
                 let text = t.as_str().unwrap();
-                assert_eq!(d.format_plain(d.min + s as f64), text, "{} text of step {s}", d.key);
+                let shown = if d.id == ParamId::Scene && s == 8 { "Paradox" } else { text };
+                assert_eq!(d.format_plain(d.min + s as f64), shown, "{} text of step {s}", d.key);
                 assert_eq!(d.parse_plain(text), Some(d.min + s as f64), "{} parses '{text}'", d.key);
+                assert_eq!(d.parse_plain(shown), Some(d.min + s as f64), "{} parses '{shown}'", d.key);
             }
         }
     }

@@ -754,6 +754,11 @@ impl ParamDesc {
             if let Some(s) = SceneId::ALL[..LEGACY_SCENE_COUNT].iter().find(|s| s.name().eq_ignore_ascii_case(t)) {
                 return Some(s.index() as f64);
             }
+            // Engine 8's release name (renamed Paradox at the owner's
+            // request): text a host stored still parses.
+            if t.eq_ignore_ascii_case("Impossible Cathedral") {
+                return Some(SceneId::Paradox.index() as f64);
+            }
         }
         let named: &[&str] = match self.id {
             ParamId::SceneExtension => &SCENE_EXTENSION_NAMES,

@@ -40,7 +40,7 @@ pub fn kernel(scene: SceneId) -> Option<&'static str> {
         SceneId::SphericalContinuum => include_str!("../shaders/spherical.wgsl"),
         SceneId::Hyperspace => include_str!("../shaders/hyperspace.wgsl"),
         SceneId::OneSidedUniverse => include_str!("../shaders/one_sided.wgsl"),
-        SceneId::ImpossibleCathedral => include_str!("../shaders/portals.wgsl"),
+        SceneId::Paradox => include_str!("../shaders/paradox.wgsl"),
         SceneId::ChaoticAttractor => include_str!("../shaders/attractor.wgsl"),
         SceneId::GyroidOcean => include_str!("../shaders/gyroid.wgsl"),
         SceneId::Quasicrystal => include_str!("../shaders/quasicrystal.wgsl"),

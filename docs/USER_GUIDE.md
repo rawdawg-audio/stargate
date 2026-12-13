@@ -74,8 +74,12 @@ Each scene and its variants, with the mathematics behind them, is described in
 * **Hyperspace** — the five regular polytopes of four dimensions rotating in 4D.
 * **One-Sided Universe** — the Möbius strip and two Klein bottles; the markers come back on the
   other face after each lap.
-* **Impossible Cathedral** — a staircase that rises forever, and a corridor that closes after two
-  right turns. A doorway joins the building to itself; nothing in it is a trick of perspective.
+* **Paradox** (formerly Impossible Cathedral) — impossible architecture floating in a void. *Eternal
+  Ascent*: a staircase circuit that rises forever. *Spatial Contradiction*: walkways that close after
+  two right turns, and a tribar that only closes from one place. *Gravity Paradox*: a frame whose
+  every doorway turns gravity a quarter turn. *Recursive Megastructure*: a structure that contains
+  smaller copies of itself, travelled through without end. Doorways (and, for the recursion, a
+  change of scale) join the space to itself; the camera keeps pulling back to show it from outside.
 * **Chaotic Attractor** — Lorenz, Rössler, Aizawa, Thomas. Scale moves the system's parameter only
   through values where it is chaotic.
 * **Gyroid Ocean** — the gyroid, Schwarz P and D labyrinths, and a helicoid staircase.
