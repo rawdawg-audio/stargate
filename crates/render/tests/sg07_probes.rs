@@ -230,7 +230,8 @@ fn the_recursive_re_expression_is_seamless_while_the_coordinates_rescale() {
             if let Some((pcam, pcol)) = &prev {
                 let n = colour.len() / 4;
                 let change =
-                    colour.chunks(4).zip(pcol.chunks(4)).map(|(a, b)| (0..3).map(|k| (a[k] - b[k]).abs()).sum::<f32>()).sum::<f32>() / n as f32;
+                    colour.chunks(4).zip(pcol.chunks(4)).map(|(a, b)| (0..3).map(|k| (a[k] - b[k]).abs()).sum::<f32>()).sum::<f32>()
+                        / n as f32;
                 let ratio = (cam[0] * cam[0] + cam[1] * cam[1] + cam[2] * cam[2]).sqrt()
                     / (pcam[0] * pcam[0] + pcam[1] * pcam[1] + pcam[2] * pcam[2]).sqrt();
                 out.push((change, ratio));

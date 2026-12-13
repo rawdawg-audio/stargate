@@ -176,11 +176,8 @@ impl Engine for Paradox {
         // look ahead with the unwrapped similarity, in the current
         // expression (wrapping λ there would turn `ahead` by the twist just
         // before each re-expression and jerk the bank).
-        let (_, ahead, _) = if self.variant == 3 {
-            rec_camera(self.tau.rem_euclid(1.0) + 0.02)
-        } else {
-            camera_frame(self.variant, h, self.tau + 0.02)
-        };
+        let (_, ahead, _) =
+            if self.variant == 3 { rec_camera(self.tau.rem_euclid(1.0) + 0.02) } else { camera_frame(self.variant, h, self.tau + 0.02) };
         let turn = cross(dir, ahead);
         let bank = comfort * 2.5 * dot3(turn, up0).clamp(-0.2, 0.2);
         let roll = 0.15 * c.view_roll + if self.variant == 1 && dot3(ahead, dir) < 0.0 { 0.0 } else { bank };
