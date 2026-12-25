@@ -3,7 +3,8 @@
 # and install instructions, attached to a GitHub Release with SHA-256 checksums.
 #
 # - A release is cut manually via workflow_dispatch (choose a semver bump), or by pushing a
-#   vX.Y.Z (or vX.Y.Z-pre.N) tag.
+#   vX.Y.Z (or vX.Y.Z-pre.N) tag. Both build the exact commit, never the tag's name, and the tag
+#   is checked again right before publishing (scripts/release/check_tag.py).
 # - Only commits that passed CI are released: the version job refuses a commit whose newest CI
 #   run on a push is not green (scripts/release/check_ci.py).
 # - Git tags are the source of truth. A release never commits to main: the dispatch path
@@ -43,9 +44,17 @@ on:
 permissions:
   contents: read
 
+# One group for every release: a dispatch and a tag push must not run side by side. GitHub keeps
+# one waiting run; a third one cancels it, so start releases one after the other.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
+
+# `bash` here means `bash -eo pipefail`. Without it the Ubuntu jobs run `bash -e`, where a failing
+# command in front of a pipe (`cargo test ... | tee`) does not fail the step.
+defaults:
+  run:
+    shell: bash
 
 env:
   CARGO_TERM_COLOR: always
@@ -115,9 +124,6 @@ jobs:
             os: windows-2022
             platform: windows
             artifact: release-windows
-    defaults:
-      run:
-        shell: bash
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
@@ -186,6 +192,13 @@ jobs:
 
       - name: Release notes header
         run: bash scripts/release/notes.sh "${{ needs.version.outputs.version }}" "${{ needs.version.outputs.tag }}" "${{ github.repository }}" > notes.md
+
+      # The version job looked at the tag before the builds. Look again: it may have been created
+      # or moved since.
+      - name: The tag still matches the commit that was built
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release/check_tag.py --repo "${{ github.repository }}" --tag "${{ needs.version.outputs.tag }}" --sha "${{ needs.version.outputs.sha }}" --event "${{ github.event_name }}"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6

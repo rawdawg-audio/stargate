@@ -62,14 +62,12 @@ if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
     fail "tag ${tag} already exists"
   fi
   echo "Base ${base}, bump ${INPUT_BUMP:-patch} -> ${version}; building ${commit} (dry run: ${dry_run})." >&2
-  ref="$commit"
 elif [ "$EVENT_NAME" = "push" ]; then
   tag="${REF_NAME:-}"
   [[ "$tag" == v* ]] || fail "'${tag}' is not a release tag"
   version="${tag#v}"
   tagged="$(git rev-parse -q --verify "refs/tags/${tag}^{commit}" 2>/dev/null)" || fail "tag ${tag} does not exist in this checkout"
   [ "$tagged" = "$commit" ] || fail "tag ${tag} points at ${tagged}, but this run is for ${commit}"
-  ref="$tag"
 else
   fail "unsupported event '${EVENT_NAME}' (only workflow_dispatch and tag pushes release)"
 fi
@@ -80,7 +78,8 @@ if [[ "$version" == *-* ]]; then prerelease=true; else prerelease=false; fi
 {
   echo "tag=$tag"
   echo "version=$version"
-  echo "ref=$ref"
+  # The commit, not the tag: a tag can be moved while the builds run.
+  echo "ref=$commit"
   echo "sha=$commit"
   echo "prerelease=$prerelease"
   echo "dry_run=$dry_run"

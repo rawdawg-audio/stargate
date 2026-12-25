@@ -7,7 +7,7 @@ version="${1:?usage: notes.sh <version> <tag> <owner/repo>}"
 tag="${2:?usage: notes.sh <version> <tag> <owner/repo>}"
 repo="${3:?usage: notes.sh <version> <tag> <owner/repo>}"
 cat <<NOTES
-**Stargate ${version}**: a transparent stereo effect whose editor renders 13 audio-reactive geometry engines on the GPU, as CLAP and VST3.
+**Stargate ${version}**: a transparent stereo effect whose editor renders 15 audio-reactive geometry engines on the GPU, as CLAP and VST3.
 
 > Packages are **unsigned**. Release gates that need real DAWs, native GPUs, validators or
 > viewing by a person are tracked as open in
@@ -27,6 +27,9 @@ the third-party notices and \`INSTALL.txt\`. No administrator rights are needed:
 | Windows | \`%LOCALAPPDATA%\\Programs\\Common\\CLAP\\\` | \`%LOCALAPPDATA%\\Programs\\Common\\VST3\\\` |
 
 Copy the two items there, rescan plugins in your host and insert Stargate as an effect.
-Verify the downloads with \`sha256sum -c SHA256SUMS.txt\`. See the
+To verify a download, put \`SHA256SUMS.txt\` next to it and run
+\`sha256sum --ignore-missing -c SHA256SUMS.txt\` on Ubuntu. On Windows, compare the output of
+\`Get-FileHash stargate-${version}-windows-x86_64.zip\` in PowerShell with the line in that file.
+See the
 [user guide](https://github.com/${repo}/blob/${tag}/docs/USER_GUIDE.md).
 NOTES

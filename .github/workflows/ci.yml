@@ -16,6 +16,12 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# `bash` here means `bash -eo pipefail`. Without it the Ubuntu jobs run `bash -e`, where a failing
+# command in front of a pipe (`cargo test ... | tee`) does not fail the step.
+defaults:
+  run:
+    shell: bash
+
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
@@ -85,9 +91,6 @@ jobs:
       SG_REQUIRE_DISPLAY: "1"
       SG_REQUIRE_GPU: "1"
       SG_SOFTWARE: "1"
-    defaults:
-      run:
-        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Toolchain
