@@ -298,21 +298,40 @@ fn the_mailbox_never_tears_a_whole_feature_frame() {
             ..FeatureFrame::default()
         }
     };
+    // The writer goes on until the reader has seen enough: on a busy machine a fixed number of
+    // writes can be over before the reader gets a turn.
+    let enough = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let stop = enough.clone();
     let writer = std::thread::spawn(move || {
-        for k in 1..100_000u32 {
+        let mut k = 0u32;
+        while k < 100_000 || !stop.load(std::sync::atomic::Ordering::Relaxed) {
+            k += 1;
             w.publish(&frame_of(k));
         }
+        k
     });
-    let mut seen = 0;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    let (mut distinct, mut last, mut torn) = (0, 0, None);
     while !writer.is_finished() {
-        if let Some((f, _)) = m.latest() {
-            let k = f.onsets;
-            assert_eq!(f.to_words(), frame_of(k).to_words(), "torn frame at {k}");
-            seen += 1;
+        match m.latest() {
+            Some((f, seq)) => {
+                if f.to_words() != frame_of(seq as u32).to_words() {
+                    torn = torn.or(Some(seq));
+                }
+                distinct += u32::from(seq != last);
+                last = seq;
+            }
+            None => std::thread::yield_now(),
+        }
+        if distinct >= 20 || torn.is_some() || std::time::Instant::now() > deadline {
+            enough.store(true, std::sync::atomic::Ordering::Relaxed);
         }
     }
-    writer.join().unwrap();
-    assert!(seen > 0);
+    let written = writer.join().unwrap();
+    assert_eq!(torn, None, "torn frame (sequence number)");
+    assert!(distinct >= 20, "only {distinct} frames read during {written} writes");
+    let (f, seq) = m.latest().unwrap();
+    assert_eq!((f.to_words(), seq), (frame_of(written).to_words(), written as u64), "the last write is the one that stays");
     const { assert!(FRAME_WORDS >= 75) };
 }
 

@@ -257,20 +257,38 @@ mod tests {
     fn mailbox_never_tears_under_concurrent_writes() {
         let m = std::sync::Arc::new(Mailbox::<8>::default());
         assert!(m.read().is_none());
-        let w = m.clone();
+        // The writer goes on until the reader has seen enough: on a busy machine a fixed number
+        // of writes can be over before the reader gets a turn.
+        let enough = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (w, stop) = (m.clone(), enough.clone());
         let writer = std::thread::spawn(move || {
-            for k in 1..200_000u64 {
+            let mut k = 0u64;
+            while k < 200_000 || !stop.load(Ordering::Relaxed) {
+                k += 1;
                 w.write(&[k; 8]);
             }
+            k
         });
-        let mut seen = 0;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        let (mut distinct, mut last, mut torn) = (0, 0, None);
         while !writer.is_finished() {
-            if let Some((words, _)) = m.read() {
-                assert!(words.iter().all(|x| *x == words[0]), "torn snapshot {words:?}");
-                seen += 1;
+            match m.read() {
+                Some((words, seq)) => {
+                    if words.iter().any(|x| *x != seq) {
+                        torn = torn.or(Some((words, seq)));
+                    }
+                    distinct += u32::from(seq != last);
+                    last = seq;
+                }
+                None => std::thread::yield_now(),
+            }
+            if distinct >= 20 || torn.is_some() || std::time::Instant::now() > deadline {
+                enough.store(true, Ordering::Relaxed);
             }
         }
-        writer.join().unwrap();
-        assert!(seen > 0);
+        let written = writer.join().unwrap();
+        assert_eq!(torn, None, "torn snapshot (words, sequence number)");
+        assert!(distinct >= 20, "only {distinct} snapshots read during {written} writes");
+        assert_eq!(m.read(), Some(([written; 8], written)), "the last write is the one that stays");
     }
 }
