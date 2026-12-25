@@ -23,6 +23,7 @@ sys.path.insert(0, str(REL))
 sys.path.insert(0, str(ROOT / "scripts"))
 import check_ci  # noqa: E402
 import check_pins  # noqa: E402
+import check_tag  # noqa: E402
 import verify_lock  # noqa: E402
 
 BASH = shutil.which("bash")
@@ -134,14 +135,18 @@ class ResolveVersion(unittest.TestCase):
         self.repo.tag("v0.1.0")
         code, v, err = self.repo.resolve(EVENT_NAME="push", REF_NAME="v0.1.0", SHA=self.repo.sha)
         self.assertEqual(code, 0, err)
-        self.assertEqual(v, {"tag": "v0.1.0", "version": "0.1.0", "ref": "v0.1.0", "sha": self.repo.sha, "prerelease": "false", "dry_run": "false"})
+        self.assertEqual(v, {"tag": "v0.1.0", "version": "0.1.0", "ref": self.repo.sha, "sha": self.repo.sha, "prerelease": "false", "dry_run": "false"})
         self.repo.tag("v1.2.3-rc.1")
         code, v, _ = self.repo.resolve(EVENT_NAME="push", REF_NAME="v1.2.3-rc.1", SHA=self.repo.sha)
         self.assertEqual((code, v["version"], v["prerelease"]), (0, "1.2.3-rc.1", "true"))
         # An annotated tag is resolved to its commit.
         self.repo.tag("v2.0.0", annotated=True)
         code, v, err = self.repo.resolve(EVENT_NAME="push", REF_NAME="v2.0.0", SHA=self.repo.sha)
-        self.assertEqual((code, v.get("sha")), (0, self.repo.sha), err)
+        self.assertEqual((code, v.get("sha"), v.get("ref")), (0, self.repo.sha, self.repo.sha), err)
+        # The builds check out `ref`: moving the tag afterwards must not change what they build.
+        self.repo.commit("later")
+        git(self.repo.dir, "tag", "-f", "v2.0.0")
+        self.assertEqual(git(self.repo.dir, "rev-parse", v["ref"] + "^{commit}"), v["sha"])
 
     def test_malformed_tags_are_refused(self):
         for bad in ("v1", "v1.2", "v1.2.3.4", "v01.2.3", "v1.2.3-", "v1.2.3+build", "v1.2.x", "1.2.3", "release-1.2.3", "v1.2.3 ", "v1.2.3-rc_1", "v"):
@@ -434,6 +439,90 @@ class StampVersion(unittest.TestCase):
             self.assertEqual((d / "Cargo.toml").read_text(), before)
 
 
+class CheckTag(unittest.TestCase):
+    def test_a_dispatch_needs_a_free_tag_or_its_own(self):
+        self.assertTrue(check_tag.decide("workflow_dispatch", "v1.0.0", SHA_A, None, False)[0])
+        self.assertTrue(check_tag.decide("workflow_dispatch", "v1.0.0", SHA_A, SHA_A, False)[0], "a publish job that is run again")
+        ok, msg = check_tag.decide("workflow_dispatch", "v1.0.0", SHA_A, SHA_B, False)
+        self.assertFalse(ok, "the tag appeared during the builds, at another commit")
+        self.assertIn("points at", msg)
+
+    def test_a_pushed_tag_must_still_be_there_unmoved(self):
+        self.assertTrue(check_tag.decide("push", "v1.0.0", SHA_A, SHA_A, False)[0])
+        self.assertFalse(check_tag.decide("push", "v1.0.0", SHA_A, SHA_B, False)[0], "moved")
+        self.assertFalse(check_tag.decide("push", "v1.0.0", SHA_A, None, False)[0], "deleted")
+
+    def test_a_published_release_and_bad_input_are_refused(self):
+        self.assertFalse(check_tag.decide("workflow_dispatch", "v1.0.0", SHA_A, SHA_A, True)[0])
+        self.assertFalse(check_tag.decide("push", "v1.0.0", SHA_A, SHA_A, True)[0])
+        self.assertFalse(check_tag.decide("schedule", "v1.0.0", SHA_A, SHA_A, False)[0])
+        self.assertFalse(check_tag.decide("workflow_dispatch", "v1.0.0", "", None, False)[0])
+
+    def check(self, answers, event="workflow_dispatch", tag="v1.0.0"):
+        """Runs the real script with a `gh` that answers from {part of the path: JSON}."""
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "answers.json").write_text(json.dumps(answers))
+            shim = Path(d) / "gh"
+            shim.write_text(
+                "#!%s\nimport json, sys\nfor k, v in json.load(open(%r)).items():\n    if k in sys.argv[-1]:\n        print(json.dumps(v)); sys.exit(0)\nsys.exit('HTTP 500')\n"
+                % (sys.executable, str(Path(d) / "answers.json"))
+            )
+            shim.chmod(0o755)
+            env = dict(os.environ, PATH=f"{d}{os.pathsep}{os.environ['PATH']}")
+            command = [sys.executable, str(REL / "check_tag.py"), "--repo", "o/r", "--tag", tag, "--sha", SHA_A, "--event", event]
+            p = subprocess.run(command, env=env, capture_output=True, text=True)
+            return p.returncode, p.stdout + p.stderr
+
+    @unittest.skipIf(os.name == "nt", "the stand-in for gh is a Unix script; the publish job runs on Ubuntu")
+    def test_the_script_reads_what_github_answers(self):
+        ref = lambda name, sha, kind="commit": {"ref": f"refs/tags/{name}", "object": {"type": kind, "sha": sha}}  # noqa: E731
+        release = lambda tag, draft: {"tag_name": tag, "draft": draft}  # noqa: E731
+        code, out = self.check({"matching-refs": [], "releases": [[]]})
+        self.assertEqual(code, 0, out)
+        # A tag that only starts the same is another tag.
+        code, out = self.check({"matching-refs": [ref("v1.0.0-rc.1", SHA_B)], "releases": [[release("v1.0.0-rc.1", False)]]})
+        self.assertEqual(code, 0, out)
+        self.assertNotEqual(self.check({"matching-refs": [ref("v1.0.0", SHA_B)], "releases": [[]]})[0], 0)
+        # An annotated tag is followed to its commit.
+        annotated = {"matching-refs": [ref("v1.0.0", "c" * 40, "tag")], "git/tags/" + "c" * 40: {"object": {"type": "commit", "sha": SHA_A}}}
+        code, out = self.check({**annotated, "releases": [[release("v1.0.0", True)]]}, event="push")
+        self.assertEqual(code, 0, out)
+        # A published release on a later page.
+        code, out = self.check({**annotated, "releases": [[release("v0.9.0", False)], [release("v1.0.0", False)]]}, event="push")
+        self.assertNotEqual(code, 0)
+        self.assertIn("already released", out)
+        # No answer, or one it does not understand, is a failure.
+        self.assertNotEqual(self.check({})[0], 0)
+        self.assertNotEqual(self.check({"matching-refs": [{}], "releases": [[]]})[0], 0)
+
+
+class Notes(unittest.TestCase):
+    def notes(self):
+        return subprocess.run([BASH, str(REL / "notes.sh"), "1.2.3", "v1.2.3", "o/r"], capture_output=True, text=True, check=True).stdout
+
+    def test_the_number_of_engines_is_the_real_one(self):
+        import re
+
+        count = re.search(r"SCENE_COUNT: usize = (\d+);", (ROOT / "crates" / "core" / "src" / "scenes.rs").read_text(encoding="utf-8")).group(1)
+        self.assertIn(f"renders {count} audio-reactive geometry engines", self.notes())
+
+    @unittest.skipIf(os.name == "nt", "the command is the one for Ubuntu")
+    def test_the_checksum_command_works_for_one_downloaded_archive(self):
+        import re
+
+        command = re.search(r"`(sha256sum [^`]+)`", self.notes()).group(1)
+        with tempfile.TemporaryDirectory() as d:
+            files = [Path(d) / "a.tar.gz", Path(d) / "b.zip"]
+            for f in files:
+                f.write_bytes(f.name.encode())
+            subprocess.run("sha256sum *.tar.gz *.zip > SHA256SUMS.txt", shell=True, cwd=d, check=True)
+            files[1].unlink()
+            good = subprocess.run(command, shell=True, cwd=d, capture_output=True, text=True)
+            self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
+            files[0].write_bytes(b"damaged")
+            self.assertNotEqual(subprocess.run(command, shell=True, cwd=d, capture_output=True).returncode, 0)
+
+
 class Workflows(unittest.TestCase):
     """Static checks of the workflow files: what must never be weakened by an edit."""
 
@@ -477,18 +566,27 @@ class Workflows(unittest.TestCase):
         self.assertIn("needs: [version, build]", jobs["publish"])
 
     def test_release_uses_the_tested_scripts_and_never_persists_credentials(self):
-        for script in ("resolve_version.sh", "check_ci.py", "stamp_version.sh", "archive.sh", "notes.sh"):
+        for script in ("resolve_version.sh", "check_ci.py", "stamp_version.sh", "archive.sh", "notes.sh", "check_tag.py"):
             self.assertIn(f"scripts/release/{script}", self.release, f"release.yml does not run {script}")
         checkouts = self.release.count("uses: actions/checkout@")
         self.assertEqual(checkouts, 3)
         self.assertEqual(self.release.count("persist-credentials: false"), checkouts, "every checkout of the release drops its credentials")
         self.assertNotIn("secrets.PAT", self.release)
         self.assertNotRegex(self.release, r"git push|git commit", "a release never commits or pushes from the workflow")
-        self.assertIn("cancel-in-progress: false", self.release)
+        self.assertIn("\nconcurrency:\n  group: release\n  cancel-in-progress: false\n", self.release, "one group for dispatches and tag pushes")
+        publish = self.jobs(self.release)["publish"]
+        self.assertLess(publish.index("scripts/release/check_tag.py"), publish.index("uses: softprops/action-gh-release@"), "the tag is checked before publishing")
         self.assertIn("fail-fast: true", self.release)
         self.assertNotIn("schedule:", self.release)
         self.assertNotIn("branches:", self.release, "no publication on branch pushes")
         self.assertIn("--json databaseId,headSha,status,conclusion,createdAt,event", self.release, "check_ci.py needs the event of each run")
+
+    def test_a_failure_in_front_of_a_pipe_fails_the_step(self):
+        # Without a `shell:`, GitHub runs `bash -e {0}` on Ubuntu: `cargo test … | tee` then passes
+        # whatever the tests say. `shell: bash` is `bash --noprofile --norc -eo pipefail {0}`.
+        for name, text in (("ci.yml", self.ci), ("release.yml", self.release)):
+            self.assertIn("\ndefaults:\n  run:\n    shell: bash\n", text, f"{name}: no workflow-wide `shell: bash`")
+            self.assertEqual(text.count("shell:"), 1, f"{name}: a job or step overrides the shell")
 
     def test_ci_runs_the_full_gate_on_both_systems_without_a_hard_coded_version(self):
         jobs = self.jobs(self.ci)
