@@ -22,6 +22,7 @@ normalized mappings are unchanged, and sessions and presets of v0.2.0 load as th
   Attractor.
 * New engines: **Kaleidoscopic Infinity** (13) and **Cosmic Odyssey** (14).
 * Thirty factory presets.
+* Fixed: on Linux the editor could stay black when the host waited a moment before showing its window.
 
 ## v0.2.0
 

@@ -15,7 +15,7 @@ use baseview::dpi::{LogicalSize, PhysicalSize, Size};
 use baseview::host::{Host, HostCallbacks, HostMainThreadCaller};
 use baseview::{Event, EventStatus, HandlerError, Window, WindowContext, WindowHandler, WindowSize};
 use raw_window_handle::{HandleError, HasWindowHandle, RawWindowHandle, WindowHandle};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::num::{NonZeroIsize, NonZeroU32};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -130,10 +130,29 @@ struct Handler {
     inner: RefCell<Inner>,
     visible: Arc<AtomicBool>,
     close_requested: Arc<AtomicBool>,
+    /// `draw` has been called at least once.
+    drawn: Cell<bool>,
+}
+
+impl Handler {
+    /// Asks for a redraw, except on X11 before the first one. There,
+    /// baseview 0.4.2 draws when the X server answers its Present request,
+    /// but listens for answers only once the window is mapped. A request
+    /// made while the window is still hidden (a host that takes a moment
+    /// between CLAP `set_parent` and `show`) loses its answer, and baseview
+    /// waits for it forever: the editor stays black. It requests the first
+    /// frame itself when the window is mapped.
+    fn request_redraw(&self) {
+        if cfg!(target_os = "linux") && !self.drawn.get() {
+            return;
+        }
+        self.ctx.request_redraw();
+    }
 }
 
 impl WindowHandler for Handler {
     fn draw(&self) -> Result<(), HandlerError> {
+        self.drawn.set(true);
         let Ok(mut inner) = self.inner.try_borrow_mut() else { return Ok(()) };
         let inner = &mut *inner;
         let Some(session) = inner.session.as_mut() else { return Ok(()) };
@@ -167,7 +186,7 @@ impl WindowHandler for Handler {
         }
         // A fixed timer (not a chain of redraw requests) keeps the editor
         // alive across hide/show and host focus changes.
-        self.ctx.request_redraw();
+        self.request_redraw();
     }
 
     fn resized(&self, new_size: WindowSize) -> Result<(), HandlerError> {
@@ -179,7 +198,7 @@ impl WindowHandler for Handler {
                 s.egui().set_pixels_per_point(new_size.scale_factor as f32);
             }
         }
-        self.ctx.request_redraw();
+        self.request_redraw();
         Ok(())
     }
 
@@ -188,7 +207,7 @@ impl WindowHandler for Handler {
         let wants = inner.wants_keyboard;
         let status = inner.input.on_event(&event, wants);
         drop(inner);
-        self.ctx.request_redraw();
+        self.request_redraw();
         status
     }
 }
@@ -266,7 +285,10 @@ impl EditorWindow {
                 let input = InputState { pixels_per_point: scale as f32, ..InputState::default() };
                 let frame_timer =
                     wctx.create_timer(FRAME_TIMER).map_err(|e| HandlerError::from_boxed(format!("frame timer: {e}").into()))?;
-                wctx.request_redraw();
+                // X11: not before the window is mapped (see `Handler::request_redraw`).
+                if !cfg!(target_os = "linux") {
+                    wctx.request_redraw();
+                }
                 Ok(Handler {
                     _frame_timer: frame_timer,
                     inner: RefCell::new(Inner {
@@ -284,6 +306,7 @@ impl EditorWindow {
                     ctx: wctx,
                     visible: handler_visible,
                     close_requested: handler_close,
+                    drawn: Cell::new(false),
                 })
             },
             Some(host),

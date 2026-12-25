@@ -90,6 +90,7 @@ With `SG_REQUIRE_DISPLAY=1` / `SG_REQUIRE_GPU=1` (CI) a missing display/adapter 
 - **Windows backend**: DX12 first. NVIDIA's Vulkan swap chain in a child window is not captured by `PrintWindow`.
 - **egui texture deltas** must be applied every frame even when the surface is skipped (epaint asserts on drop).
 - **baseview**: `WindowHandler` methods take `&self` (interior mutability); a fixed timer drives frames because a
-  chain of redraw requests dies when the window is created hidden.
+  chain of redraw requests dies when the window is created hidden. On X11, never request a redraw before the first
+  `draw`: baseview 0.4.2 loses the answer while the window is unmapped and never draws (`Handler::request_redraw`).
 - **Stale plugin binaries**: ABI/GUI tests load the library next to the test executable (`target/<profile>/deps/`).
 - `rustfmt.toml` sets width 140.
