@@ -157,6 +157,18 @@ fn editor_embeds_renders_resizes_and_tears_down_in_a_native_parent() {
         assert_eq!(gui.adjust_size(&mut h, GuiSize { width: 100, height: 100 }), Some(GuiSize { width: 640, height: 420 }), "minimum size");
         // SAFETY: the host window outlives the plugin's use of it (destroyed after gui.destroy).
         unsafe { gui.set_parent(&mut h, parent_of(&host)) }.expect("set_parent (needs a GPU adapter)");
+        // A host may show the window at once, or do other work first; it may
+        // also resize the window while it is still hidden.
+        if round > 0 {
+            host.wait(Duration::from_millis(300), || pump(&mut plugin, &counters), |_| false);
+        }
+        if round > 1 {
+            for (width, height) in [(900, 650), (1000, 700)] {
+                gui.set_size(&mut plugin.plugin_handle(), GuiSize { width, height }).expect("set_size while hidden");
+                host.wait(Duration::from_millis(100), || pump(&mut plugin, &counters), |_| false);
+            }
+        }
+        let mut h = plugin.plugin_handle();
         gui.show(&mut h).expect("show");
 
         let appeared = host.wait(WAIT, || pump(&mut plugin, &counters), |hst| hst.child_visible() && hst.child_size() == Some((1000, 700)));

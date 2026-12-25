@@ -237,6 +237,14 @@ MUTATIONS = [
     ("render-size-clamp", "SG-11", "render targets are not clamped to the caps",
      "crates/render/src/renderer.rs", "        let ow = output.0.clamp(1, MAX_WIDTH.min(cap));", "        let ow = output.0.max(1);",
      R + ["--test", "sg11_robustness", "every_size"]),
+    # ---- editor window (SG-13; these two need an X display with the Present extension)
+    ("hidden-editor-timer", "SG-13", "the frame timer requests a redraw before the window is first shown",
+     "crates/editor/src/window.rs", "        // alive across hide/show and host focus changes.\n        self.request_redraw();",
+     "        // alive across hide/show and host focus changes.\n        self.ctx.request_redraw();",
+     ["-p", "stargate-clap", "--test", "sg13_clap_gui"]),
+    ("hidden-editor-resize", "SG-13", "a resize requests a redraw before the window is first shown",
+     "crates/editor/src/window.rs", "        self.request_redraw();\n        Ok(())", "        self.ctx.request_redraw();\n        Ok(())",
+     ["-p", "stargate-clap", "--test", "sg13_clap_gui"]),
 ]
 
 
