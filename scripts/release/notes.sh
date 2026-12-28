@@ -27,6 +27,10 @@ the third-party notices and \`INSTALL.txt\`. No administrator rights are needed:
 | Windows | \`%LOCALAPPDATA%\\Programs\\Common\\CLAP\\\` | \`%LOCALAPPDATA%\\Programs\\Common\\VST3\\\` |
 
 Copy the two items there, rescan plugins in your host and insert Stargate as an effect.
-Verify the downloads with \`sha256sum -c SHA256SUMS.txt\`. See the
-[user guide](https://github.com/${repo}/blob/${tag}/docs/USER_GUIDE.md).
+Verify the archive for your platform against the matching line in \`SHA256SUMS.txt\`:
+
+- Ubuntu: \`sha256sum --ignore-missing -c SHA256SUMS.txt\`
+- Windows PowerShell: \`Get-FileHash .\\stargate-${version}-windows-x86_64.zip -Algorithm SHA256\`
+
+See the [user guide](https://github.com/${repo}/blob/${tag}/docs/USER_GUIDE.md).
 NOTES
