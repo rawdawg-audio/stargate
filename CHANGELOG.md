@@ -3,10 +3,11 @@
 All notable changes are listed here. Versions follow semantic versioning; release tags are the
 source of truth for version numbers.
 
-## Unreleased ("Chromatic Odyssey")
+## Unreleased
 
-Not released; the version number is chosen at release (tags are the source of truth). Audio is
-still copied bit for bit with latency 0 and tail 0; parameter IDs 1–24, their ranges and
+## v0.3.0 ("Chromatic Odyssey")
+
+Released 2026-12-13 (tag `v0.3.0`, from commit `76af353`). Audio is still copied bit for bit with latency 0 and tail 0; parameter IDs 1–24, their ranges and
 normalized mappings are unchanged, and sessions and presets of v0.2.0 load as they were.
 
 * Analysis on two time scales: chroma, slot-stable spectral peaks, register, novelty, musical-change

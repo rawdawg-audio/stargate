@@ -1,6 +1,6 @@
 # Stargate
 
-A transparent stereo audio effect whose editor renders thirteen mathematically defined,
+A transparent stereo audio effect whose editor renders fifteen mathematically defined,
 audio-reactive geometry engines on the GPU: hyperbolic labyrinths, the 3-sphere, 4D polytopes,
 Möbius strips and Klein bottles, impossible staircases, strange attractors, minimal surfaces,
 quasicrystals and gravitational-lens-like wells.
@@ -12,13 +12,13 @@ It is an ordinary third-party plugin, distributed as **CLAP** and **VST3** for *
 and Mandelbrot, developed against [rawDAWg](https://github.com/rawdawg-audio/rawDAWg) as a reference
 host but independent of all of them.
 
-> Status: version 0.1.0, **not released**. What is verified and what is not is listed in
+> Status: the latest release is [v0.3.0](https://github.com/rawdawg-audio/stargate/releases/tag/v0.3.0). What is verified and what is not is listed in
 > [PROGRESS.md](PROGRESS.md) and [docs/verification/](docs/verification/README.md). Real DAWs,
 > native GPUs, the plugin validators and viewing by a person are still open gates.
 
-![The sixteen factory presets, rendered by the production renderer (software adapter, 640×360)](docs/verification/screenshots/factory-presets.png)
+![The thirty factory presets, rendered by the production renderer (software adapter, 640×360)](docs/verification/screenshots/factory-presets.png)
 
-*The sixteen factory presets, as rendered headlessly by `cargo xtask visual-smoke` on Mesa's
+*The thirty factory presets, as rendered headlessly by `cargo xtask visual-smoke` on Mesa's
 software rasterizer from a synthetic drone and dual-band fixture.*
 
 ## The engines
@@ -38,13 +38,15 @@ software rasterizer from a synthetic drone and dual-band fixture.*
 | Gyroid Ocean | gyroid, Schwarz P and D labyrinths and a helicoid staircase | exact |
 | Quasicrystal | Penrose P3 by substitution, Ammann–Beenker by cut and project from Z⁴ | exact |
 | Curvature Well | lensing rings, binary lenses and a two-sided throat | artistic approximation |
+| Kaleidoscopic Infinity | mandalas, mirror tunnels and fractal prisms folded by the dihedral group D_N | artistic (exact symmetry) |
+| Cosmic Odyssey | flight through a seeded universe of stars, planets, nebulae and a dark disk | artistic |
 
 Each engine's mathematics, its approximations and the tests that check it are in
 [docs/GEOMETRY.md](docs/GEOMETRY.md). The editor shows the same fidelity label.
 
 ## Install
 
-Packages contain `Stargate.clap`, the folder `Stargate.vst3`, `LICENSE`,
+Download the archive for your system from [Releases](https://github.com/rawdawg-audio/stargate/releases). Packages contain `Stargate.clap`, the folder `Stargate.vst3`, `LICENSE`,
 `THIRD-PARTY-NOTICES.md`, `INSTALL.txt` and `SHA256SUMS`. No administrator rights are needed.
 
 | | CLAP | VST3 |

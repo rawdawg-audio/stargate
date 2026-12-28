@@ -57,7 +57,9 @@ On machines without a GPU driver, Mesa's software rasterizer works: `LIBGL_ALWAY
 
 ## Pull requests
 
-One topic per pull request; the summary line says what changed, the body why. CI runs the whole
+One topic per pull request; the summary line says what changed, the body why. List what users will
+notice under *Unreleased* in [CHANGELOG.md](CHANGELOG.md); before a release that section gets the new version, and the
+status note in the README is updated. CI runs the whole
 gate on Ubuntu and Windows (software GPU on both). Shader changes need the GPU probe tests of
 the affected engine; new controls need their meaning in `crates/core/src/scenes.rs`.
 

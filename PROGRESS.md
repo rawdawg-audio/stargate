@@ -1,7 +1,7 @@
 # Stargate — progress and evidence log
 
-Branch `chromatic-odyssey` (local commits only, not pushed), from the v0.2.0 release commit `82bec45`. Last updated
-2026-12-12. Last full local gate at `055fb97`: `cargo fmt --check`, clippy (Linux and `x86_64-pc-windows-gnu`,
+Branch `chromatic-odyssey`, from the v0.2.0 release commit `82bec45`; merged as pull request #1 and released as v0.3.0 on
+2026-12-13 (commit `76af353`). The log below was written on the branch, before the merge. Last full local gate at `055fb97`: `cargo fmt --check`, clippy (Linux and `x86_64-pc-windows-gnu`,
 `-D warnings`), `LIBGL_ALWAYS_SOFTWARE=1 SG_REQUIRE_DISPLAY=1 SG_REQUIRE_GPU=1 cargo test --workspace --locked`
 (219 tests, 0 failed, none skipped), release build, packages for Linux and Windows with checksums and
 `abi-smoke --package` (Linux, and Windows natively). At `46cbe79` (the last commit before one preset's routes changed):

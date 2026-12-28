@@ -5,13 +5,13 @@ contributors: `CONTRIBUTING.md`.
 
 ## Product identity
 
-- **Stargate**: a transparent CLAP/VST3 stereo audio effect whose editor renders 13 mathematically defined,
+- **Stargate**: a transparent CLAP/VST3 stereo audio effect whose editor renders 15 mathematically defined,
   audio-reactive geometry engines on the GPU. Windows x64 and Ubuntu x86_64.
 - Repository `rawdawg-audio/stargate`; packages `stargate-<version>-<linux|windows>-x86_64`; plugin files
   `Stargate.clap`, `Stargate.vst3`; presets `.stargatepreset`.
 - Stable identities (ADR 0001; changing one breaks saved sessions): CLAP ID `com.leo-aa88.stargate`, the VST3 class IDs
-  in `crates/vst3`, vendor `leo-aa88`, parameter IDs 1–24 and keys in `crates/core/src/params.rs`, engine IDs 0–12 in
-  `crates/core/src/scenes.rs`, state `stargate-state` v1. Vendor, CLAP ID and licence expression are the owner's to
+  in `crates/vst3`, vendor `leo-aa88`, parameter IDs 1–32 and keys in `crates/core/src/params.rs`, engine IDs 0–14 in
+  `crates/core/src/scenes.rs`, state `stargate-state` v2 (v1 still read). Vendor, CLAP ID and licence expression are the owner's to
   confirm; do not change them, `LICENSE` or the publisher identity on your own.
 
 ## Boundaries
