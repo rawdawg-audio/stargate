@@ -237,6 +237,10 @@ MUTATIONS = [
     ("render-size-clamp", "SG-11", "render targets are not clamped to the caps",
      "crates/render/src/renderer.rs", "        let ow = output.0.clamp(1, MAX_WIDTH.min(cap));", "        let ow = output.0.max(1);",
      R + ["--test", "sg11_robustness", "every_size"]),
+    # ---- developer tools (SG-11 soak)
+    ("soak-rate", "SG-11", "soak reports growth per second instead of per hour",
+     "xtask/src/bench.rs", "    Some(cov / var_t * 3600.0)", "    Some(cov / var_t)",
+     ["-p", "xtask", "--bin", "xtask", "steady_leak_is_judged_per_hour_not_over_the_whole_run"]),
 ]
 
 

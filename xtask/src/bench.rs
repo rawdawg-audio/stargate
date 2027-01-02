@@ -158,6 +158,30 @@ fn rss_bytes() -> Option<u64> {
     Some(pages * 4096)
 }
 
+const SOAK_GROWTH_LIMIT_MIB_PER_HOUR: f64 = 32.0;
+
+/// Least-squares growth rate of resident memory in MiB per hour after the
+/// warm-up (the first fifth of the samples). `None` means there are not
+/// enough samples to judge the trend.
+fn growth_mib_per_hour(samples: &[(f64, u64)]) -> Option<f64> {
+    if samples.len() < 8 {
+        return None;
+    }
+    let after = &samples[samples.len() / 5..];
+    if after.len() < 2 {
+        return None;
+    }
+    let n = after.len() as f64;
+    let mean_t = after.iter().map(|s| s.0).sum::<f64>() / n;
+    let mean_rss = after.iter().map(|s| s.1 as f64 / 1048576.0).sum::<f64>() / n;
+    let var_t = after.iter().map(|s| (s.0 - mean_t).powi(2)).sum::<f64>();
+    if var_t <= 0.0 {
+        return None;
+    }
+    let cov = after.iter().map(|s| (s.0 - mean_t) * (s.1 as f64 / 1048576.0 - mean_rss)).sum::<f64>();
+    Some(cov / var_t * 3600.0)
+}
+
 /// Switches scenes every few seconds and resizes continuously for
 /// `--minutes`, sampling resident memory; fails if memory keeps growing
 /// after the warm-up.
@@ -219,31 +243,79 @@ pub fn soak(args: &crate::Args) -> Result<(), String> {
             }
         }
     }
-    // After a warm-up (the first fifth), memory must not keep growing: the
-    // last quarter's mean may exceed the warm-up's by at most 32 MiB.
-    let n = samples.len();
-    let verdict = if n >= 8 {
-        let warm = &samples[n / 5..n / 5 + (n / 4).max(1)];
-        let tail = &samples[n - (n / 4).max(1)..];
-        let mean = |s: &[(f64, u64)]| s.iter().map(|x| x.1 as f64).sum::<f64>() / s.len() as f64;
-        let growth = (mean(tail) - mean(warm)) / 1048576.0;
-        println!("memory growth after warm-up: {growth:.1} MiB");
-        Some(growth)
-    } else {
-        None
-    };
+    // After a warm-up (the first fifth), memory must not keep growing faster
+    // than 32 MiB per hour, fitted over the remaining samples.
+    let verdict = growth_mib_per_hour(&samples);
+    if let Some(growth) = verdict {
+        println!("memory growth after warm-up: {growth:.1} MiB/h");
+    }
     let report = json!({
         "tool": "cargo xtask soak", "stargate_version": sg_core::VERSION, "adapter": adapter, "minutes": minutes,
         "frames": frames, "scene_switches": switches, "palette_changes": palette_changes, "rss_samples": samples.iter().map(|s| json!({"t": s.0, "rss": s.1})).collect::<Vec<_>>(),
-        "growth_mib_after_warmup": verdict,
+        "growth_mib_per_hour_after_warmup": verdict,
     });
     std::fs::write(out.join("soak.json"), serde_json::to_vec_pretty(&report).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     match verdict {
-        Some(g) if g > 32.0 => Err(format!("resident memory grew {g:.1} MiB after warm-up")),
+        Some(g) if g > SOAK_GROWTH_LIMIT_MIB_PER_HOUR => Err(format!("resident memory grew {g:.1} MiB/h after warm-up")),
         Some(_) => {
             println!("soak passed: {frames} frames, {switches} scene switches in {minutes} min");
             Ok(())
         }
         None => Err("too short to judge memory (needs at least 8 samples, one every 20 s)".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MIB: u64 = 1024 * 1024;
+
+    fn linear(minutes: u64, rate_mib_per_min: f64) -> Vec<(f64, u64)> {
+        let count = minutes * 3;
+        (1..=count)
+            .map(|i| {
+                let t = i as f64 * 20.0;
+                let rss = 100 * MIB + (t / 60.0 * rate_mib_per_min * MIB as f64) as u64;
+                (t, rss)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn steady_leak_is_judged_per_hour_not_over_the_whole_run() {
+        let samples = linear(30, 1.9);
+        let growth = growth_mib_per_hour(&samples).expect("30-minute soak has enough samples");
+        assert!((growth - 114.0).abs() < 1.0, "a 1.9 MiB/min leak must read as about 114 MiB/h, got {growth:.1} MiB");
+        assert!(growth > SOAK_GROWTH_LIMIT_MIB_PER_HOUR);
+    }
+
+    #[test]
+    fn short_run_catches_a_fast_leak() {
+        let samples = linear(3, 10.0);
+        let growth = growth_mib_per_hour(&samples).expect("3-minute soak has enough samples");
+        assert!((growth - 600.0).abs() < 5.0, "a 10 MiB/min leak must read as about 600 MiB/h, got {growth:.1} MiB");
+        assert!(growth > SOAK_GROWTH_LIMIT_MIB_PER_HOUR);
+    }
+
+    #[test]
+    fn flat_memory_and_a_warmup_spike_pass() {
+        let flat: Vec<_> = (1..=90).map(|i| (i as f64 * 20.0, 100 * MIB)).collect();
+        assert!(growth_mib_per_hour(&flat).unwrap().abs() < 1e-6);
+
+        let mut warmed = flat;
+        let warm_count = warmed.len() / 5;
+        for sample in &mut warmed[..warm_count] {
+            sample.1 += 40 * MIB;
+        }
+        let growth = growth_mib_per_hour(&warmed).expect("30-minute soak has enough samples");
+        assert!(growth.abs() < 1.0, "warm-up growth must not fail the soak, got {growth:.1} MiB/h");
+    }
+
+    #[test]
+    fn too_few_samples_have_no_verdict() {
+        assert!(growth_mib_per_hour(&[]).is_none());
+        let short: Vec<_> = (1..=7).map(|i| (i as f64 * 20.0, 100 * MIB)).collect();
+        assert!(growth_mib_per_hour(&short).is_none());
     }
 }
